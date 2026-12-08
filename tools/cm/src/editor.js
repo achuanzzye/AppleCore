@@ -5,7 +5,7 @@ import { Compartment, EditorState } from '@codemirror/state';
 import { defaultKeymap, history, historyKeymap, isolateHistory, undo, redo, undoDepth, redoDepth } from '@codemirror/commands';
 import { EditorView, ViewPlugin, Decoration, MatchDecorator, highlightSpecialChars, keymap, placeholder, showPanel } from '@codemirror/view';
 import { openSearchPanel, closeSearchPanel, searchPanelOpen, searchKeymap, search } from '@codemirror/search';
-import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
 import { css } from '@codemirror/lang-css';
 import { json } from '@codemirror/lang-json';
@@ -153,6 +153,11 @@ const theme = EditorView.theme({
     '.cm-ac-macro': { color: 'var(--ac-cm-macro, #a626a4)', fontWeight: '600' },
     '.cm-ac-tag': { color: 'var(--ac-cm-tag, #e45649)' },
     '.cm-ac-token': { color: 'var(--ac-cm-token, #986801)', fontWeight: '600' },
+    '.cm-ac-swatch': {
+        borderRadius: '3px',
+        padding: '0 2px',
+        boxShadow: 'inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent)',
+    },
 });
 
 // 语言高亮配色：取 One Light 色板（中明度，深浅底都可读），可用 --ac-cm-* 变量覆盖。
@@ -173,6 +178,41 @@ const highlightStyle = HighlightStyle.define([
 ]);
 
 const LANGUAGES = { css, json, javascript };
+
+// CSS 色值内联预览：把 ColorLiteral 节点（语法树认定的真·颜色值，ID 选择器
+// 不会误伤）直接渲染成那个颜色的色块，文字按亮度自动黑/白。只扫可见范围。
+function readableInk(hex) {
+    let h = hex.slice(1);
+    if (h.length === 3 || h.length === 4) h = [...h].map(c => c + c).join('');
+    const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+    const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    return luminance > 150 ? '#000' : '#fff';
+}
+
+function colorSwatchPlugin() {
+    const build = view => {
+        const decos = [];
+        for (const { from, to } of view.visibleRanges) {
+            syntaxTree(view.state).iterate({
+                from, to,
+                enter(node) {
+                    if (node.name !== 'ColorLiteral') return;
+                    const value = view.state.doc.sliceString(node.from, node.to);
+                    if (!/^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(value)) return;
+                    decos.push(Decoration.mark({
+                        class: 'cm-ac-swatch',
+                        attributes: { style: `background-color:${value};color:${readableInk(value)}` },
+                    }).range(node.from, node.to));
+                },
+            });
+        }
+        return Decoration.set(decos, true);
+    };
+    return ViewPlugin.fromClass(class {
+        constructor(view) { this.decorations = build(view); }
+        update(update) { if (update.docChanged || update.viewportChanged) this.decorations = build(update.view); }
+    }, { decorations: instance => instance.decorations });
+}
 
 function markPlugin(regexp, className) {
     const decorator = new MatchDecorator({
@@ -200,7 +240,10 @@ function languageExtensions(language) {
         ];
     }
     const factory = LANGUAGES[language];
-    return factory ? [factory(), syntaxHighlighting(highlightStyle)] : [];
+    if (!factory) return [];
+    const extensions = [factory(), syntaxHighlighting(highlightStyle)];
+    if (language === 'css') extensions.push(colorSwatchPlugin());
+    return extensions;
 }
 
 /**
