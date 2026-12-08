@@ -338,13 +338,16 @@ export function initList({ state, autosave }) {
             <div class="applecore-menu-item" data-action="create">以此条目创建分组</div>
             <div class="applecore-menu-item" data-action="up">上移</div>
             <div class="applecore-menu-item" data-action="down">下移</div>`;
-        // 菜单挂在 body 上，位于设置抽屉（.openDrawer）之外。ST 有个 document 级 click 处理：
-        // 点到任何不在 openDrawer 里的元素，就把所有未钉住的抽屉关掉（script.js 的 autoclose）。
-        // 不拦的话，点任何菜单项都会先把预设所在的设置面板收回去（实测：点「以此条目创建分组」
-        // 后面板当场关闭、被弹回主界面，行内改名的输入框还留着焦点和输入法，画面撕裂）。
-        // 所以菜单内的指针/点击事件一律在菜单这一层截停，自己处理，不冒泡到 document；
+        // 菜单挂在 body 上，位于设置抽屉（.openDrawer）之外。ST 有个挂在 <html> 上的
+        // touchstart/mousedown 处理（script.js 的抽屉 autoclose）：点到任何不在 openDrawer
+        // 里的元素，就把所有未钉住的抽屉关掉。不拦的话，点任何菜单项都会先把预设所在的
+        // 设置面板收回去（实测：点「以此条目创建分组」后面板当场关闭、被弹回主界面，行内
+        // 改名的输入框还留着焦点和输入法，画面撕裂）。
+        // 第一版只拦了 pointerdown/mousedown/click，实测仍关——漏的是 touchstart：iOS 上
+        // 手指落下先发 touchstart，抽屉在 click 之前就已经被关掉了，mousedown 拦得再好也没用。
+        // 所以菜单内的触摸/指针/点击事件一律在菜单这一层截停，自己处理，不冒泡到 <html>；
         // document 上的 onMenuClick 只剩下「点菜单外关菜单」一个职责。
-        for (const type of ['pointerdown', 'mousedown', 'click']) {
+        for (const type of ['touchstart', 'touchend', 'pointerdown', 'mousedown', 'click']) {
             menu.addEventListener(type, (e) => {
                 e.stopPropagation();
                 if (type === 'click') onMenuClick(e);
