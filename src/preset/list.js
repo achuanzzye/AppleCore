@@ -70,7 +70,7 @@ export function initList({ state, autosave }) {
 
     // 自动保存审计：schedule() 只许从这里（afterMutation）出去，而 afterMutation 只被
     // 真正的用户改动调用——分组新建/改名/删除/开关/移动、条目菜单动作、拖拽结算。
-    // 例外：展开/折叠走 afterViewChange，不保存（纯视图动作，理由见那边）。
+    // 例外：展开/折叠、新建分组走 afterSilentChange，不保存（理由见那边）。
     // decorate()、MutationObserver 回调、切预设处理、加载归位都绝不许调它：
     // 否则切预设约 1 秒后会多出一次「保存→重渲染」，列表刷新两次（实测 bug）。
     const afterMutation = () => {
@@ -81,12 +81,16 @@ export function initList({ state, autosave }) {
     };
 
     /**
-     * 纯视图变化（展开/折叠分组）：只写内存状态 + 重装饰，不触发自动保存。
-     * 折叠状态虽然也存进预设 extensions，但展开看一眼不该惊动整个预设保存——
-     * ST 还会跟着弹「Preset updated」提示，用户实测觉得太激进。它会搭下一次
-     * 真编辑的自动保存（或用户手动保存）一起落盘。
+     * 不触发自动保存的收尾：只写内存状态 + 重装饰。两种情况用它：
+     *   - 展开/折叠分组：纯视图动作，看一眼不该惊动整个预设保存（ST 还会跟着
+     *     弹「Preset updated」提示，用户实测觉得太激进）；
+     *   - 新建分组：刚建的空组还没装东西，立刻存一次纯属多余；紧接着的行内
+     *     改名提交时才存（改名走 afterMutation）。用户实测拍板：单单创建不存，
+     *     创建+改名只存改名那一次。
+     * 这些改动都已写进内存里的预设 extensions，会搭下一次真编辑的自动保存
+     * （或用户手动保存）一起落盘。
      */
-    const afterViewChange = () => {
+    const afterSilentChange = () => {
         state.save();
         decorate();
     };
@@ -257,17 +261,6 @@ export function initList({ state, autosave }) {
         decorating = true;
         try {
             ensureLoaded();
-            // ST 切预设是异步渲染：数据（预设名/extensions/prompt_order）先换，列表 DOM
-            // 要等 PromptManager 等过生成闸门、跑完 dry-run 试生成后才清空重建。中间窗口
-            // 里 DOM 还是旧预设的条目、或已被清空还没填回——这时装饰会把新预设的分组头
-            // 插进旧条目堆里（录屏实测的花屏帧：新组头与旧条目叠在一起），等 ST 渲染
-            // 落地再装饰一次才干净，用户看到的正是「多刷新一次」。所以 DOM 与当前顺序
-            // 对不上（顺序非空但列表为空，或列表里有不属于当前预设的条目）时跳过本轮，
-            // 渲染落地后 observer 会再触发。降级模式下 currentOrderIds 读的就是 DOM
-            // 本身，永远对得上，这个守卫自动失效。
-            const orderIds = currentOrderIds();
-            const domIds = [...list.querySelectorAll('li[data-pm-identifier]')].map(li => li.dataset.pmIdentifier);
-            if (orderIds.length && (!domIds.length || domIds.some(id => !orderIds.includes(id)))) return;
             firstEnableNormalise();
             const ids = currentOrderIds();
             state.normalize(ids);
@@ -420,7 +413,7 @@ export function initList({ state, autosave }) {
             afterMutation();
         } else if (action === 'create') {
             const group = state.createGroup('未命名分组', { withPromptId: promptId });
-            afterMutation(); // 先重渲染，再在新分组头里就地改名
+            afterSilentChange(); // 先重渲染，再在新分组头里就地改名；创建本身不存档，改名提交时才存
             const header = list?.querySelector(`.${HEADER_CLASS}[data-group-id="${CSS.escape(group.id)}"]`);
             if (header) startInlineEdit(header, { isNew: true });
         } else if (action === 'up' || action === 'down') {
@@ -472,7 +465,7 @@ export function initList({ state, autosave }) {
             afterMutation();
         } else if (e.target.closest('.applecore-group-chevron')) {
             state.setCollapsed(group.id, !group.collapsed);
-            afterViewChange(); // 展开/折叠是看一眼的动作，不触发自动保存（见 afterViewChange）
+            afterSilentChange(); // 展开/折叠是看一眼的动作，不触发自动保存（见 afterSilentChange）
         } else if (e.target.closest('.applecore-group-name') || e.target.closest('.applecore-group-rename')) {
             startInlineEdit(header);
         } else if (e.target.closest('.applecore-group-delete')) {
@@ -521,7 +514,7 @@ export function initList({ state, autosave }) {
     function onToolbarClick(e) {
         if (!e.target.closest?.('.applecore-group-new')) return;
         const group = state.createGroup('未命名分组');
-        afterMutation(); // 先重渲染，再在新分组头里就地改名
+        afterSilentChange(); // 先重渲染，再在新分组头里就地改名；创建本身不存档，改名提交时才存
         const header = $list()?.querySelector(`.${HEADER_CLASS}[data-group-id="${CSS.escape(group.id)}"]`);
         if (header) startInlineEdit(header, { isNew: true });
     }
