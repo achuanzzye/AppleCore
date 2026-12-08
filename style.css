@@ -722,7 +722,8 @@
 }
 .applecore-floor-window[hidden],
 .acf-list-view[hidden],
-.acf-editor-view[hidden] {
+.acf-editor-view[hidden],
+.acf-head[hidden] {
     display: none !important;
 }
 .acf-head {
@@ -943,18 +944,29 @@
     flex-direction: column;
     gap: 8px;
 }
+/* 内边距与字号都和列表页的 .acf-head 对齐：编辑页藏掉窗口头之后，
+   编辑标题落在与「楼层管理器」完全相同的位置高度 */
 .acf-edit-head {
     display: flex;
     align-items: center;
     gap: 8px;
+    padding: 4px 2px 10px;
 }
 .acf-edit-title {
     flex: 1;
     min-width: 0;
+    text-align: center;
+    font-size: 1.05em;
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+/* 返回/保存等宽，中间的标题才是真居中 */
+.acf-back,
+.acf-save {
+    min-width: 68px;
+    text-align: center;
 }
 .acf-save {
     background: var(--SmartThemeQuoteColor, #8ab4f8);

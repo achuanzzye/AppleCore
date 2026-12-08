@@ -41,7 +41,7 @@ function searchSnippet(text, query) {
 
 export function initFloorManager({ isEnabled }) {
     let win = null;
-    let closeBtn = null;
+    let headEl = null;
     let listView = null;
     let editorView = null;
     let rowsBox = null;
@@ -106,11 +106,12 @@ export function initFloorManager({ isEnabled }) {
         // 悬浮窗：面板浮在遮罩上，不占满整页；顶部留高躲开被主题改过的顶栏
         const panel = el('div', 'acf-panel');
 
-        const head = el('div', 'acf-head');
+        headEl = el('div', 'acf-head');
+        const head = headEl;
         const title = el('div', 'acf-title', '楼层管理器');
         countLabel = el('span', 'acf-count');
         title.append(countLabel);
-        closeBtn = el('button', 'acf-btn acf-close', '✕');
+        const closeBtn = el('button', 'acf-btn acf-close', '✕');
         closeBtn.type = 'button';
         closeBtn.addEventListener('click', closeWindow);
         head.append(title, closeBtn);
@@ -198,15 +199,17 @@ export function initFloorManager({ isEnabled }) {
         }
         if (editorView) editorView.hidden = true;
         if (listView) listView.hidden = false;
-        if (closeBtn) closeBtn.hidden = false;
+        if (headEl) headEl.hidden = false;
     }
 
     function openEditor(index) {
         if (!win) buildWindow();
         listView.hidden = true;
         editorView.hidden = false;
-        // 编辑页有自己的返回/保存，窗口的大叉号在这一页是多余的，藏起来
-        if (closeBtn) closeBtn.hidden = true;
+        // 编辑页整行窗口标题头都藏掉：它带的叉号在编辑页多余（上一轮反馈），
+        // 留着还会把编辑页标题顶到和列表页不同的高度。编辑头与列表头同规格，
+        // 藏掉后两页标题严丝合缝同高。
+        if (headEl) headEl.hidden = true;
         destroyEditor = openFloorEditor(editorView, {
             index,
             onExit: () => {
