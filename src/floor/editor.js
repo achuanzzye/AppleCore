@@ -42,7 +42,7 @@ export function openFloorEditor(container, { index, onExit }) {
     saveBtn.type = 'button';
     head.append(backBtn, title, saveBtn);
 
-    const textarea = el('textarea', 'acf-textarea');
+    const textarea = el('textarea', 'acf-textarea text_pole');
     textarea.value = original;
     textarea.placeholder = '这一层的内容…';
 

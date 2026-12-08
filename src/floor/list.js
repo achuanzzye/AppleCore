@@ -116,7 +116,7 @@ export function initFloorManager({ isEnabled }) {
 
         listView = el('div', 'acf-list-view');
         const tools = el('div', 'acf-tools');
-        searchInput = el('input', 'acf-search');
+        searchInput = el('input', 'acf-search text_pole');
         searchInput.type = 'text';
         searchInput.placeholder = '输入楼层号跳转，或关键词搜索';
         let searchTimer = 0;
@@ -299,10 +299,9 @@ export function initFloorManager({ isEnabled }) {
         const hideBtn = iconBtn(message.is_system ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye', message.is_system ? '显示这一层' : '隐藏这一层', async (event) => {
             event.stopPropagation();
             if (isGenerating()) { toast('warning', '正在生成中，等生成结束再操作'); return; }
-            if (await setFloorHidden(index, !message.is_system)) {
-                toast('success', message.is_system ? `第 ${index} 层已显示` : `第 ${index} 层已隐藏`);
-            } else {
-                toast('error', '隐藏/显示失败（斜杠命令不可用）');
+            // 静默切换：图标与幽灵标自己会变，不弹通知（用户嫌烦）；只在真失败时出声
+            if (!await setFloorHidden(index, !message.is_system)) {
+                toast('error', '隐藏/显示失败');
             }
             renderList();
         });

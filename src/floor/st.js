@@ -138,7 +138,28 @@ export async function deleteSingleFloor(index) {
     }
 }
 
-/** 隐藏/显示一层：无 getContext API，走 /hide、/unhide（酒馆自己保存） */
+/**
+ * 隐藏/显示一层：不用 /hide、/unhide 斜杠命令——那会触发酒馆自己的通知，
+ * 频繁切换时一直弹，用户嫌烦。改走数据层（与 ST 内部 hideChatMessageRange
+ * 同姿势）：翻 is_system → 同步在屏 DOM 的 is_system 属性 → updateMessageBlock
+ * → saveChat，全程无通知。
+ */
 export async function setFloorHidden(index, hidden) {
-    return execSlash(hidden ? `/hide ${index}` : `/unhide ${index}`);
+    const ctx = getCtx();
+    const chat = getChat();
+    if (!ctx || !chat || !chat[index]) return false;
+    const message = chat[index];
+    message.is_system = hidden;
+    if (ctx.chatMetadata) ctx.chatMetadata.tainted = true;
+    const node = document.querySelector(`#chat .mes[mesid="${index}"]`);
+    if (node) node.setAttribute('is_system', String(hidden));
+    if (typeof ctx.updateMessageBlock === 'function') {
+        try { ctx.updateMessageBlock(index, message); } catch { /* 不在 DOM 里也无妨 */ }
+    }
+    try {
+        await ctx.saveChat?.();
+        return true;
+    } catch {
+        return false;
+    }
 }
