@@ -97,39 +97,6 @@ export function isGenerating() {
 }
 
 /**
- * 让用户输入一段文字（重命名 / 新建分组用）。
- * 优先 ST 的通用弹窗（getContext().callGenericPopup 或全局函数），兜底用原生 prompt()。
- * 返回字符串或 null（取消）。
- */
-export async function askText(title, initialValue = '') {
-    const ctx = getContext();
-    const popup = ctx?.callGenericPopup ?? window.callGenericPopup;
-    if (typeof popup === 'function') {
-        try {
-            const POPUP_TYPE = window.POPUP_TYPE ?? { INPUT: 'input' };
-            const result = await popup(title, POPUP_TYPE.INPUT, initialValue);
-            return typeof result === 'string' ? result : null;
-        } catch { /* 落到原生 prompt 兜底 */ }
-    }
-    const result = window.prompt(title, initialValue);
-    return result ?? null;
-}
-
-/** 确认框：优先 ST 通用弹窗的 CONFIRM 类型，兜底原生 confirm()。 */
-export async function askConfirm(title) {
-    const ctx = getContext();
-    const popup = ctx?.callGenericPopup ?? window.callGenericPopup;
-    if (typeof popup === 'function' && window.POPUP_TYPE?.CONFIRM) {
-        try {
-            const result = await popup(title, window.POPUP_TYPE.CONFIRM);
-            // ST 的 CONFIRM 弹窗肯定时返回真值（POPUP_RESULT.AFFIRMATIVE = 1）
-            return !!result;
-        } catch { /* 落到原生 confirm 兜底 */ }
-    }
-    return window.confirm(title);
-}
-
-/**
  * 订阅 ST 事件总线（尽力而为）。返回取消订阅函数或 null。
  * 只用来监听预设切换；拿不到事件总线时上层还有 select 的 change 事件兜底。
  */

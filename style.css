@@ -78,11 +78,20 @@
     min-height: 32px;
 }
 
-/* 预设分组：分组头行（插在原生条目列表里的 <li>） */
-#completion_prompt_manager_list .applecore-group-header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+/* 预设分组：分组头行（插在原生条目列表里的 <li>）。
+   有些主题会把列表里每个 <li> 都套成卡片（换行、子元素各占一行），
+   所以这里用 !important 把头钉成一整行：[拖柄][箭头][名字][条数][动作簇]，怎么都散不开。 */
+#completion_prompt_manager_list li.applecore-group-header {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    float: none !important;
+    gap: 6px;
     min-height: 36px;
     padding: 4px 8px;
     margin-top: 6px;
@@ -92,55 +101,100 @@
     background: color-mix(in srgb, var(--SmartThemeBlurTintColor) 65%, transparent);
     color: var(--SmartThemeBodyColor);
     list-style: none;
-    box-sizing: border-box;
-    max-width: 100%;
+}
+/* 直接子元素一律不许被主题拉伸/浮动，只有名字可以伸缩 */
+#completion_prompt_manager_list li.applecore-group-header > * {
+    flex: none !important;
+    float: none !important;
+    width: auto !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
 }
 #completion_prompt_manager_list .applecore-group-grip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    min-height: 30px;
     opacity: 0.5;
     cursor: grab;
-    padding: 6px 2px;
+    touch-action: none; /* 触摸拖柄时不许页面跟着滚，整组拖拽全靠它 */
+}
+#completion_prompt_manager_list .applecore-group-grip:active {
+    cursor: grabbing;
 }
 #completion_prompt_manager_list .applecore-group-chevron {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    min-height: 30px;
     cursor: pointer;
-    padding: 6px 4px;
-    min-width: 20px;
-    text-align: center;
 }
-#completion_prompt_manager_list .applecore-group-name {
-    flex: 1;
+#completion_prompt_manager_list li.applecore-group-header .applecore-group-name {
+    flex: 1 1 auto !important;
+    min-width: 0;
+    text-align: left !important;
     font-weight: bold;
     cursor: pointer;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+#completion_prompt_manager_list .applecore-group-name-edit {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
 #completion_prompt_manager_list .applecore-group-count {
     opacity: 0.7;
     font-size: calc(var(--mainFontSize) * 0.85);
 }
 #completion_prompt_manager_list .applecore-group-actions {
-    display: inline-flex;
+    display: inline-flex !important;
     align-items: center;
     gap: 2px;
 }
+/* 整组上下移箭头常驻：拖柄拖拽之外再留一条保底路 */
 #completion_prompt_manager_list .applecore-group-actions > span {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 32px;
-    min-height: 32px;
+    width: 30px;
+    height: 30px;
+    flex: none;
     cursor: pointer;
     opacity: 0.75;
 }
 #completion_prompt_manager_list .applecore-group-actions > span:hover {
     opacity: 1;
 }
-/* 整组上下移常驻：原生 sortable 若不认分组头（它不是原生条目），拖头可能拖不动，箭头保底 */
+/* 整组开关是图标：开 = 主题强调色，关 = 变淡 */
 #completion_prompt_manager_list .applecore-group-toggle {
-    width: 20px;
-    height: 20px;
-    flex: none;
-    cursor: pointer;
+    color: var(--SmartThemeQuoteColor);
+    opacity: 1 !important;
+}
+#completion_prompt_manager_list .applecore-group-toggle i {
+    font-size: calc(var(--mainFontSize) * 1.2);
+}
+#completion_prompt_manager_list li.applecore-group-off .applecore-group-toggle {
+    color: inherit;
+    opacity: 0.5 !important;
+}
+/* 删除两步确认：武装态的垃圾桶变对勾并标红 */
+#completion_prompt_manager_list li.applecore-group-delete-arm .applecore-group-delete {
+    color: #e5534b;
+    opacity: 1 !important;
+}
+/* 拖柄整组拖拽中 */
+#completion_prompt_manager_list li.applecore-group-header-dragging {
+    position: relative;
+    z-index: 5;
+    opacity: 0.85;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+#completion_prompt_manager_list.applecore-group-dragging {
+    user-select: none;
 }
 
 /* 预设分组：成员状态 */

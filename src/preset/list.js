@@ -6,10 +6,11 @@
 //   再按新预设的分组数据重新装饰一遍。这正是柏宝箱分组会弄坏预设切换刷新的地方，我们绕开。
 //
 // 手法：分组头是插进同一个 <ul> 的 <li>；成员归属是「位置式」的（分段模型）——
-//   头之后、下一个头之前的条目属于该头。所以原生 jQuery UI sortable 拖完条目后，
-//   按 DOM 位置重算归属即可，不需要自制拖拽。拖分组头时把整段成员跟着搬。
+//   头之后、下一个头之前的条目属于该头。条目拖拽用原生 jQuery UI sortable，拖完按 DOM
+//   位置重算归属；分组头原生 sortable 不认，改用拖柄上的指针事件把整段一起搬。
+//   分组名一律行内编辑（不用 ST 弹窗，它的 INPUT 类型在 TT 上是坏的），删除用两步确认。
 
-import { askConfirm, askText, getPresetChangedEventName, getPromptOrder, getPresetName, onStEvent, savePromptOrder } from './st.js';
+import { getPresetChangedEventName, getPromptOrder, getPresetName, onStEvent, savePromptOrder } from './st.js';
 
 const LIST_ID = 'completion_prompt_manager_list';
 const TOOLBAR_ID = 'applecore_group_toolbar';
@@ -56,6 +57,7 @@ export function initList({ state, autosave }) {
     let decorating = false;
     let destroyed = false;
     let headerDrag = null; // { groupId, members: [li] }
+    let groupDrag = null; // 拖柄指针拖拽：{ pointerId, grip, header, segment: [el], startY, dragging }
 
     const afterMutation = () => {
         syncApiOrder(state);
@@ -104,8 +106,10 @@ export function initList({ state, autosave }) {
 
     function buildHeader(group, count) {
         const li = document.createElement('li');
-        li.className = HEADER_CLASS;
+        li.className = HEADER_CLASS + (group.enabled ? '' : ' applecore-group-off');
         li.dataset.groupId = group.id;
+        // 一整行：[拖柄][折叠箭头][名字][条数][动作簇：上移/下移/整组开关/重命名/删除]
+        // 整组开关用图标（和酒馆助手的脚本分组一致），不用 checkbox——主题的卡片样式会把它挤变形。
         li.innerHTML = `
             <span class="applecore-group-grip fa-solid fa-grip-vertical" title="拖动整组"></span>
             <span class="applecore-group-chevron fa-solid ${group.collapsed ? 'fa-chevron-right' : 'fa-chevron-down'}"></span>
@@ -114,11 +118,87 @@ export function initList({ state, autosave }) {
             <span class="applecore-group-actions">
                 <span class="applecore-group-move" data-dir="-1" title="整组上移"><i class="fa-solid fa-arrow-up"></i></span>
                 <span class="applecore-group-move" data-dir="1" title="整组下移"><i class="fa-solid fa-arrow-down"></i></span>
+                <span class="applecore-group-toggle" title="整组开关"><i class="fa-solid ${group.enabled ? 'fa-toggle-on' : 'fa-toggle-off'}"></i></span>
                 <span class="applecore-group-rename" title="重命名"><i class="fa-solid fa-pen"></i></span>
                 <span class="applecore-group-delete" title="删除分组（条目保留）"><i class="fa-solid fa-trash-can"></i></span>
-            </span>
-            <input type="checkbox" class="applecore-group-toggle" ${group.enabled ? 'checked' : ''} title="整组开关">`;
+            </span>`;
         return li;
+    }
+
+    // ---------- 分组名行内编辑（不用任何弹窗） ----------
+    // ST 的通用弹窗在 TT 上拿不到正确的 POPUP_TYPE，输入框是坏的；
+    // 改成直接在分组头里把名字换成输入框：回车/失焦提交，Esc 取消（新建组取消则保留默认名）。
+
+    function startInlineEdit(headerEl, { isNew = false } = {}) {
+        const group = state.groupById(headerEl?.dataset.groupId);
+        const nameEl = headerEl?.querySelector('.applecore-group-name');
+        if (!group || !nameEl || nameEl.querySelector('input')) return;
+        const oldName = group.name;
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'text_pole applecore-group-name-edit';
+        input.value = oldName;
+        nameEl.textContent = '';
+        nameEl.append(input);
+        input.focus();
+        input.select();
+        let done = false;
+        const finish = (commit) => {
+            if (done) return;
+            done = true;
+            const value = input.value.trim();
+            if (commit && value && value !== oldName) {
+                state.renameGroup(group.id, value);
+                nameEl.textContent = value;
+                afterMutation();
+            } else {
+                // 取消（含新建组按 Esc）：恢复原名，新建组即保留默认名「未命名分组」
+                nameEl.textContent = oldName;
+            }
+        };
+        input.addEventListener('keydown', (ev) => {
+            ev.stopPropagation(); // 别让 ST 的全局热键 / sortable 掺和
+            if (ev.key === 'Enter') { ev.preventDefault(); finish(true); input.blur(); }
+            else if (ev.key === 'Escape') { ev.preventDefault(); finish(false); input.blur(); }
+        });
+        input.addEventListener('blur', () => finish(true));
+        // 输入框上的指针/点击只属于输入本身，不许冒泡成拖拽或折叠
+        for (const type of ['click', 'pointerdown', 'mousedown']) {
+            input.addEventListener(type, ev => ev.stopPropagation());
+        }
+    }
+
+    // ---------- 删除分组：两步确认（不用弹窗） ----------
+
+    function disarmDelete(header) {
+        if (!header) return;
+        if (header.dataset.deleteArmTimer) {
+            clearTimeout(Number(header.dataset.deleteArmTimer));
+            delete header.dataset.deleteArmTimer;
+        }
+        header.classList.remove('applecore-group-delete-arm');
+        const del = header.querySelector('.applecore-group-delete');
+        if (del) {
+            del.innerHTML = '<i class="fa-solid fa-trash-can"></i>';
+            del.title = '删除分组（条目保留）';
+        }
+    }
+
+    function handleDeleteClick(header, group) {
+        if (header.classList.contains('applecore-group-delete-arm')) {
+            disarmDelete(header);
+            if (!group.enabled) state.setGroupEnabled(group.id, true, getPromptOrder()); // 先恢复成员自身开关再删组
+            state.deleteGroup(group.id);
+            afterMutation();
+            return;
+        }
+        header.classList.add('applecore-group-delete-arm');
+        const del = header.querySelector('.applecore-group-delete');
+        if (del) {
+            del.innerHTML = '<i class="fa-solid fa-check"></i>';
+            del.title = '再点一次删除分组';
+        }
+        header.dataset.deleteArmTimer = String(setTimeout(() => disarmDelete(header), 2500));
     }
 
     function ensureToolbar(list) {
@@ -219,7 +299,7 @@ export function initList({ state, autosave }) {
         }
     }
 
-    async function onMenuClick(e) {
+    function onMenuClick(e) {
         const item = e.target.closest?.('.applecore-menu-item');
         if (!item) { if (!e.target.closest?.(`#${MENU_ID}`)) closeMenu(); return; }
         const promptId = document.getElementById(MENU_ID)?.dataset.promptId;
@@ -237,10 +317,10 @@ export function initList({ state, autosave }) {
             state.movePrompt(promptId, null);
             afterMutation();
         } else if (action === 'create') {
-            const name = await askText('新建分组名称', '');
-            if (name === null) return;
-            state.createGroup(name.trim() || '未命名分组', { withPromptId: promptId });
-            afterMutation();
+            const group = state.createGroup('未命名分组', { withPromptId: promptId });
+            afterMutation(); // 先重渲染，再在新分组头里就地改名
+            const header = list?.querySelector(`.${HEADER_CLASS}[data-group-id="${CSS.escape(group.id)}"]`);
+            if (header) startInlineEdit(header, { isNew: true });
         } else if (action === 'up' || action === 'down') {
             if (!li) return;
             const sibling = action === 'up' ? li.previousElementSibling : li.nextElementSibling;
@@ -255,7 +335,7 @@ export function initList({ state, autosave }) {
 
     function headerOf(e) { return e.target.closest?.(`.${HEADER_CLASS}`); }
 
-    async function onListClick(e) {
+    function onListClick(e) {
         const list = $list();
         // 条目上的分组按钮
         const btn = e.target.closest?.('.applecore-group-btn');
@@ -272,27 +352,29 @@ export function initList({ state, autosave }) {
             if (li) setTimeout(() => { state.noteMemberToggledWhileDisabled(li.dataset.pmIdentifier, getPromptOrder()); decorate(); }, 0);
             return;
         }
+        // 点在行内改名的输入框里：只属于输入本身，什么都不做
+        if (e.target.closest?.('.applecore-group-name-edit')) return;
         const header = headerOf(e);
+        // 点到别处时，解除已武装的删除确认
+        list?.querySelectorAll(`.${HEADER_CLASS}.applecore-group-delete-arm`).forEach(h => {
+            if (h !== header || !e.target.closest?.('.applecore-group-delete')) disarmDelete(h);
+        });
         if (!header || !list?.contains(header)) return;
         const group = state.groupById(header.dataset.groupId);
         if (!group) return;
-        if (e.target.closest('.applecore-group-toggle')) return; // 开关走 change
+        // 拖柄只管拖拽，单击不触发任何动作（折叠只认箭头）
+        if (e.target.closest('.applecore-group-grip')) return;
         e.preventDefault(); e.stopPropagation();
-        if (e.target.closest('.applecore-group-chevron') || e.target.closest('.applecore-group-grip')) {
-            // 折叠只认箭头（拖柄留给拖拽）
-            if (e.target.closest('.applecore-group-chevron')) {
-                state.setCollapsed(group.id, !group.collapsed);
-                afterMutation();
-            }
+        if (e.target.closest('.applecore-group-toggle')) {
+            state.setGroupEnabled(group.id, !group.enabled, getPromptOrder());
+            afterMutation();
+        } else if (e.target.closest('.applecore-group-chevron')) {
+            state.setCollapsed(group.id, !group.collapsed);
+            afterMutation();
         } else if (e.target.closest('.applecore-group-name') || e.target.closest('.applecore-group-rename')) {
-            const name = await askText('重命名分组', group.name);
-            if (name !== null && name.trim()) { state.renameGroup(group.id, name.trim()); afterMutation(); }
+            startInlineEdit(header);
         } else if (e.target.closest('.applecore-group-delete')) {
-            if (await askConfirm(`删除分组「${group.name}」？组内条目会保留并回到未分组。`)) {
-                if (!group.enabled) state.setGroupEnabled(group.id, true, getPromptOrder()); // 先恢复成员自身开关再删组
-                state.deleteGroup(group.id);
-                afterMutation();
-            }
+            handleDeleteClick(header, group);
         } else if (e.target.closest('.applecore-group-move')) {
             moveGroupSegment(group.id, Number(e.target.closest('.applecore-group-move').dataset.dir));
         }
@@ -319,12 +401,6 @@ export function initList({ state, autosave }) {
     }
 
     function onListChange(e) {
-        const header = headerOf(e);
-        if (header && e.target.classList?.contains('applecore-group-toggle')) {
-            const group = state.groupById(header.dataset.groupId);
-            if (group) { state.setGroupEnabled(group.id, e.target.checked, getPromptOrder()); afterMutation(); }
-            return;
-        }
         // 切换预设：ST 自己会重渲染，我们随后重新装饰（不变量见文件头）
         if (e.target.id === 'settings_preset_openai') {
             state.presetName = ''; // 强制 ensureLoaded 重新按新预设加载
@@ -335,17 +411,15 @@ export function initList({ state, autosave }) {
 
     function onToolbarClick(e) {
         if (!e.target.closest?.('.applecore-group-new')) return;
-        (async () => {
-            const name = await askText('新建分组名称', '');
-            if (name === null) return;
-            state.createGroup(name.trim() || '未命名分组');
-            afterMutation();
-        })();
+        const group = state.createGroup('未命名分组');
+        afterMutation(); // 先重渲染，再在新分组头里就地改名
+        const header = $list()?.querySelector(`.${HEADER_CLASS}[data-group-id="${CSS.escape(group.id)}"]`);
+        if (header) startInlineEdit(header, { isNew: true });
     }
 
     // 原生 sortable 存在时，拖拽里的按钮点击别被拖拽吞掉
     function onListMouseDown(e) {
-        if (e.target.closest?.('.applecore-group-btn, .applecore-group-toggle, .applecore-group-actions, .applecore-group-name')) {
+        if (e.target.closest?.('.applecore-group-btn, .applecore-group-actions, .applecore-group-name, .applecore-group-grip')) {
             e.stopPropagation();
         }
     }
@@ -376,6 +450,82 @@ export function initList({ state, autosave }) {
         });
     }
 
+    // ---------- 分组头拖拽（指针事件，只认拖柄） ----------
+    // 原生 jQuery UI sortable 只认原生条目，分组头拖不动，所以整组拖拽自己做：
+    // 按住拖柄 → 捕获指针 → 按指针 Y 与各「块」中点比较，实时把整段节点搬过去 → 松手结算。
+    // 块 = 一个分组头+它的成员，或一串没有分组头的独立条目。
+
+    function segmentNodesOf(header) {
+        const nodes = [header];
+        let el = header.nextElementSibling;
+        while (el && !el.classList.contains(HEADER_CLASS)) { nodes.push(el); el = el.nextElementSibling; }
+        return nodes;
+    }
+
+    function currentBlocks(list) {
+        const blocks = [];
+        for (const el of list.children) {
+            if (el.classList.contains(HEADER_CLASS)) blocks.push([el]);
+            else if (el.dataset.pmIdentifier) {
+                if (!blocks.length) blocks.push([]);
+                blocks[blocks.length - 1].push(el);
+            }
+        }
+        return blocks;
+    }
+
+    function onGripPointerDown(e) {
+        if (e.isPrimary === false || (typeof e.button === 'number' && e.button > 0)) return;
+        const grip = e.target.closest?.('.applecore-group-grip');
+        if (!grip) return;
+        const header = grip.closest(`.${HEADER_CLASS}`);
+        const list = $list();
+        if (!header || !list?.contains(header)) return;
+        e.preventDefault(); e.stopPropagation(); // 不让原生 sortable / 点击逻辑掺和
+        groupDrag = { pointerId: e.pointerId, grip, header, segment: segmentNodesOf(header), startY: e.clientY, dragging: false };
+        try { grip.setPointerCapture(e.pointerId); } catch { /* 不支持捕获时靠 document 监听兜底 */ }
+    }
+
+    function onGripPointerMove(e) {
+        const drag = groupDrag;
+        if (!drag || e.pointerId !== drag.pointerId) return;
+        if (!drag.dragging) {
+            if (Math.abs(e.clientY - drag.startY) <= 6) return; // 只是点一下，不算拖
+            drag.dragging = true;
+            drag.header.classList.add('applecore-group-header-dragging');
+            $list()?.classList.add('applecore-group-dragging');
+        }
+        e.preventDefault();
+        // 靠近视口上下边缘时滚一点，长列表也能拖到底
+        if (e.clientY < 48) window.scrollBy(0, -12);
+        else if (e.clientY > window.innerHeight - 48) window.scrollBy(0, 12);
+        const list = $list();
+        if (!list) return;
+        const others = currentBlocks(list).filter(block => !block.includes(drag.header));
+        let ref = null;
+        for (const block of others) {
+            const top = block[0].getBoundingClientRect().top;
+            const bottom = block[block.length - 1].getBoundingClientRect().bottom;
+            if (e.clientY < (top + bottom) / 2) { ref = block[0]; break; }
+        }
+        if (ref) ref.before(...drag.segment);
+        else if (others.length) {
+            const last = others[others.length - 1];
+            last[last.length - 1].after(...drag.segment);
+        }
+    }
+
+    function onGripPointerUp(e) {
+        const drag = groupDrag;
+        if (!drag || e.pointerId !== drag.pointerId) return;
+        groupDrag = null;
+        try { drag.grip.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+        if (!drag.dragging) return; // 没拖动 = 单击拖柄，什么都不做（折叠只认箭头）
+        drag.header.classList.remove('applecore-group-header-dragging');
+        $list()?.classList.remove('applecore-group-dragging');
+        afterPositionChange();
+    }
+
     // ---------- 重装饰观察 ----------
 
     const needsDecorate = () => {
@@ -401,6 +551,10 @@ export function initList({ state, autosave }) {
     document.addEventListener('click', onToolbarClick);
     document.addEventListener('change', onListChange, true);
     document.addEventListener('mousedown', onListMouseDown, true);
+    document.addEventListener('pointerdown', onGripPointerDown, true);
+    document.addEventListener('pointermove', onGripPointerMove);
+    document.addEventListener('pointerup', onGripPointerUp);
+    document.addEventListener('pointercancel', onGripPointerUp);
     bindSortable();
     observer.observe(document.body, { childList: true, subtree: true });
     const offEvent = onStEvent(getPresetChangedEventName(), () => { state.presetName = ''; setTimeout(decorate, 60); });
@@ -416,6 +570,15 @@ export function initList({ state, autosave }) {
         document.removeEventListener('click', onToolbarClick);
         document.removeEventListener('change', onListChange, true);
         document.removeEventListener('mousedown', onListMouseDown, true);
+        document.removeEventListener('pointerdown', onGripPointerDown, true);
+        document.removeEventListener('pointermove', onGripPointerMove);
+        document.removeEventListener('pointerup', onGripPointerUp);
+        document.removeEventListener('pointercancel', onGripPointerUp);
+        if (groupDrag) {
+            groupDrag.header.classList.remove('applecore-group-header-dragging');
+            $list()?.classList.remove('applecore-group-dragging');
+            groupDrag = null;
+        }
         window.jQuery?.(document).off('.applecore');
         closeMenu();
         document.getElementById(TOOLBAR_ID)?.remove();
