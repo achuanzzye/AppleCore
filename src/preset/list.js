@@ -486,12 +486,12 @@ export function initList({ state, autosave }) {
         // 这里只负责 cancelPending() 把残留待保存清掉，保证切换后不会再冒出一次保存→重渲染。
         if (e.target.id === 'settings_preset_openai') {
             autosave.cancelPending();
-            state.presetName = ''; // 强制 ensureLoaded 重新按新预设加载
-            // 只补一刀 60ms 的门控装饰：ST 渲染落地后 MutationObserver 本来就会触发装饰，
-            // 这里只是抢个先。旧实现无条件在 60/400ms 各跑一次完整 decorate，有分组时
-            // 第二次会把分组头整批重刷一遍——用户看到的就是「有分组时多刷新一次」，
-            // 没分组时无头可刷所以看不出来。现在没活可干（needsDecorate 为假）就不跑。
-            setTimeout(() => { if (needsDecorate()) decorate(); }, 60);
+            state.presetName = ''; // 强制 ensureLoaded 在下一次装饰时按新预设加载
+            // 不再自己安排重装饰：ST 切换预设必然重渲染列表，DOM 变化会被
+            // MutationObserver 捕捉并触发装饰——这正是我们的设计能不破坏原生切换的
+            // 原因。以前在这里用 setTimeout 补跑 decorate（60/400ms 各一次，后改门控），
+            // 有分组时那次额外的整批重刷就是用户看到的「多刷新一次」；没分组无头可刷
+            // 才不明显。切换路径从此只做状态复位，刷新完全交给原生 + observer。
         }
     }
 
@@ -788,7 +788,7 @@ export function initList({ state, autosave }) {
     document.addEventListener('pointercancel', onGripPointerUp);
     bindSortable();
     observer.observe(document.body, { childList: true, subtree: true });
-    const offEvent = onStEvent(getPresetChangedEventName(), () => { state.presetName = ''; autosave.cancelPending(); setTimeout(() => { if (needsDecorate()) decorate(); }, 60); });
+    const offEvent = onStEvent(getPresetChangedEventName(), () => { state.presetName = ''; autosave.cancelPending(); }); // 重装饰同样交给 observer，见 onListChange 注释
     ensureGripCapture();
     decorate();
 

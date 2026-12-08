@@ -7,26 +7,28 @@
 // 注意：若 ST 对「更新」弹覆盖确认框，那是 ST 的原生行为，我们不补丁弹窗——README 里有说明。
 // 生成中不保存：跳过并在 3 秒后重试一次，避免和生成抢设置。
 
-import { getPresetName, isGenerating } from './st.js';
+import { isGenerating } from './st.js';
 
 const SAVE_BUTTON_ID = 'update_oai_preset';
 
 export function saveCurrentPresetNow() {
+    // 唯一可靠的存档入口就是原生「更新预设」按钮：它的处理函数用 oai_settings 的
+    // 当前名调 saveOpenAIPreset（triggerUi=false，不触发 change、不重渲染），
+    // 存的是完整活设置（含 extensions），并同步更新 ST 内存里的预设数组。
+    // 两个旧毛病都出在这一步的门槛上：
+    //   1. 旧实现要求按钮「可见」（offsetParent 非 null）才肯点——TT 里按钮可能
+    //      位于收起的区域，检查不过就整次保存被跳过。程序化 click 对不可见按钮
+    //      一样有效，现在只要求按钮存在且未禁用。
+    //   2. 旧兜底走 getPresetManager('openai').savePreset(name)——查 ST 源码确认：
+    //      PresetManager.getPresetSettings 根本没有 openai 分支（会返回 {}），
+    //      且 savePreset 存完还会给 select 触发一次 change。那条路对 Chat Completion
+    //      预设是错的（轻则存空、重则假装切换预设），已删除，绝不能恢复。
     const btn = document.getElementById(SAVE_BUTTON_ID);
-    if (btn && !btn.classList.contains('disabled') && btn.offsetParent !== null) {
+    if (btn && !btn.disabled) {
         btn.click();
         return true;
     }
-    try {
-        const ctx = window.SillyTavern?.getContext?.();
-        const manager = ctx?.getPresetManager?.('openai');
-        const name = getPresetName();
-        if (manager && name && typeof manager.savePreset === 'function') {
-            manager.savePreset(name);
-            return true;
-        }
-    } catch { /* 落空就放弃 */ }
-    console.warn('[AppleCore] 自动保存：找不到可用的预设保存入口，已跳过。');
+    console.warn('[AppleCore] 自动保存：找不到 #update_oai_preset 按钮，已跳过。');
     return false;
 }
 
@@ -53,17 +55,26 @@ export function initAutosave({ isEnabled }) {
     let retried = false;
     let dirty = false;
 
-    const run = () => {
+    let genDefers = 0; // 因「生成中」推迟的次数；见 run() 里的上限逻辑
+    let warnedStuck = false; // 「生成中标记疑似卡住」的提示每会话只弹一次
+
+    const run = (force = false) => {
         timer = null;
         if (!dirty) return;
         if (!isEnabled()) { dirty = false; return; }
-        if (isGenerating()) {
-            // 生成中不存，但脏标记必须留着并持续重试——旧实现只重试一次就把待保存
-            // 静默丢掉，之后切换预设时 flush 扑空、cancelPending 再把脏标记一清，
-            // 改动就永远丢了。现在只要还脏着就每 3 秒重试，直到存掉或被明确取消。
-            timer = setTimeout(run, 3000);
-            return;
+        if (!force && isGenerating()) {
+            // 生成中先推迟，但设上限：推迟满 2 次（约 6 秒）还显示在生成，就当标记
+            // 卡住了照常存，并弹一次提示让用户能看见这条诊断——旧版本在这里无限
+            // 静默推迟/丢弃，是「等多久自动保存都不生效」的最可能机制。真生成时
+            // 点一次更新预设也无害（和用户手动点的是同一个按钮）。
+            genDefers += 1;
+            if (genDefers <= 2) { timer = setTimeout(() => run(), 3000); return; }
+            if (!warnedStuck) {
+                warnedStuck = true;
+                try { window.toastr?.warning('自动保存：生成状态标记长时间未解除，已照常保存一次。若常出现请告诉开发者。', 'AppleCore'); } catch { /* ignore */ }
+            }
         }
+        genDefers = 0;
         retried = false;
         if (saveCurrentPresetNow()) dirty = false; // 存失败就留着脏标记，等下一次 schedule/flush 再试
     };
@@ -76,12 +87,15 @@ export function initAutosave({ isEnabled }) {
         timer = setTimeout(run, 1000);
     };
 
-    /** 立刻保存（切换预设前冲掉旧预设的待保存改动）；没脏数据就什么都不做。生成中则改走 3 秒重试，脏标记保留。 */
+    /** 立刻保存（切换预设前冲掉旧预设的待保存改动）；没脏数据就什么都不做。
+     *  切换路径强制存（force）：哪怕正生成也要存——不存就是丢改动，比生成中点一次
+     *  更新按钮的代价大得多；且 flush 之后紧跟着 cancelPending 会清脏标记，
+     *  推迟在这里等于直接丢弃。 */
     const flush = () => {
         if (!dirty) return;
         clearTimeout(timer);
         timer = null;
-        run();
+        run(true);
     };
 
     /** 丢弃待保存（切换预设后的重装饰路径专用）：清计时器和脏标记，不保存。 */

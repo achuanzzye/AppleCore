@@ -92,8 +92,15 @@ export function isGenerating() {
         const ctx = getContext();
         if (typeof ctx?.isGenerating === 'function') return !!ctx.isGenerating();
     } catch { /* ignore */ }
-    // 兜底：发送按钮处于停止态时一般就是在生成
-    return !!document.querySelector('#mes_stop:not(.displayNone), #send_but.fa-circle-stop');
+    // 兜底必须验「真的可见」：旧实现只看 #mes_stop 有没有 displayNone 类 / 发送按钮
+    // 有没有 fa-circle-stop 类。在 TT 的 DOM 里这些标记可能常驻（按钮被藏起来但类名
+    // 还在），会误判成「永远在生成」——自动保存于是永远被挡、静默不存（实测最大嫌疑：
+    // 删除分组那次是用户手动点的保存，新建分组等多久自动保存都不生效）。
+    const stop = document.querySelector('#mes_stop');
+    if (stop && !stop.classList.contains('displayNone') && stop.offsetParent !== null) return true;
+    const send = document.querySelector('#send_but.fa-circle-stop');
+    if (send && send.offsetParent !== null) return true;
+    return false;
 }
 
 /**
