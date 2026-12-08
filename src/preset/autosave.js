@@ -32,28 +32,56 @@ export function saveCurrentPresetNow() {
 
 /**
  * 绑定自动保存的触发点。opts: { isEnabled: () => bool }
- * 返回 { schedule, destroy }：schedule 供分组自身的改动调用（同一套防抖与生成避让）。
+ * 返回 { schedule, flush, cancelPending, destroy }。
+ *
+ * 脏标记门控（实测修的）：以前任何路径喊一声 schedule()，1 秒后就点更新按钮。
+ * 切换预设的 select 偏偏也在 #openai_settings 里面，它的 change 被误判成「编辑」，
+ * 于是切换约 1 秒后列表被保存动作又重渲染了一次（刷新两次）。现在：
+ *   - schedule() 只由真正的用户编辑调用，置 dirty 并防抖 1 秒；run() 没脏数据直接返回；
+ *   - flush() 在切换预设的捕获阶段调用——赶在 ST 自己的 change 处理加载新预设之前，
+ *     趁 oai_settings 还是旧预设，把旧预设的待保存改动先存掉；
+ *   - cancelPending() 供切换后的重装饰路径调用，清掉残留的待保存，
+ *     保证切换之后绝不会再冒出一次保存→重渲染。
  */
 export function initAutosave({ isEnabled }) {
     let timer = null;
     let retried = false;
+    let dirty = false;
 
     const run = () => {
         timer = null;
-        if (!isEnabled()) return;
+        if (!dirty) return;
+        if (!isEnabled()) { dirty = false; return; }
         if (isGenerating()) {
             if (!retried) { retried = true; timer = setTimeout(run, 3000); }
             return;
         }
         retried = false;
-        saveCurrentPresetNow();
+        if (saveCurrentPresetNow()) dirty = false; // 存失败就留着脏标记，等下一次 schedule/flush 再试
     };
 
     const schedule = () => {
         if (!isEnabled()) return;
+        dirty = true;
         retried = false;
         clearTimeout(timer);
         timer = setTimeout(run, 1000);
+    };
+
+    /** 立刻保存（切换预设前冲掉旧预设的待保存改动）；没脏数据就什么都不做。生成中则改走 3 秒重试，脏标记保留。 */
+    const flush = () => {
+        if (!dirty) return;
+        clearTimeout(timer);
+        timer = null;
+        run();
+    };
+
+    /** 丢弃待保存（切换预设后的重装饰路径专用）：清计时器和脏标记，不保存。 */
+    const cancelPending = () => {
+        clearTimeout(timer);
+        timer = null;
+        dirty = false;
+        retried = false;
     };
 
     const onClick = (e) => {
@@ -62,19 +90,30 @@ export function initAutosave({ isEnabled }) {
         if (t.closest?.('#completion_prompt_manager_popup_entry_form_save, .prompt-manager-toggle-action')) schedule();
     };
     const onChange = (e) => {
+        // 切换预设的 select 也在 #openai_settings 里，但它不是编辑，绝不能 schedule（见文件头注释）
+        if (e.target.id === 'settings_preset_openai') return;
         // 预设参数区（#openai_settings）里的任何 change 都算编辑；用 change 不用 input，避免打字时狂存
         if (e.target.closest?.('#openai_settings')) schedule();
+    };
+    const onPresetSwitchCapture = (e) => {
+        // 捕获阶段（document 上）先于 ST 挂在 select 自身的 change 处理：先存旧预设，再放行切换
+        if (e.target.id === 'settings_preset_openai') flush();
     };
 
     document.addEventListener('click', onClick, true);
     document.addEventListener('change', onChange, true);
+    document.addEventListener('change', onPresetSwitchCapture, true);
 
     return {
         schedule,
+        flush,
+        cancelPending,
         destroy() {
             clearTimeout(timer);
+            dirty = false;
             document.removeEventListener('click', onClick, true);
             document.removeEventListener('change', onChange, true);
+            document.removeEventListener('change', onPresetSwitchCapture, true);
         },
     };
 }

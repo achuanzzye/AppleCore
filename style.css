@@ -196,6 +196,13 @@
 #completion_prompt_manager_list.applecore-group-dragging {
     user-select: none;
 }
+/* 整组拖拽的落点指示线：拖动全程不搬节点，只在目标块的边界画一条主题色线，松手才落位 */
+#completion_prompt_manager_list .applecore-drop-after {
+    box-shadow: 0 3px 0 0 var(--SmartThemeQuoteColor) !important;
+}
+#completion_prompt_manager_list .applecore-drop-before {
+    box-shadow: 0 -3px 0 0 var(--SmartThemeQuoteColor) !important;
+}
 
 /* 预设分组：成员状态 */
 #completion_prompt_manager_list .applecore-member-collapsed {
