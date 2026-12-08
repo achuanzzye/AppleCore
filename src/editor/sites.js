@@ -89,11 +89,12 @@ export function initSites({ siteEnabled }) {
     }
     document.addEventListener('click', onClickCapture, true);
 
-    // ---- 聚焦挂载：常驻三处 + 快速回复 ----
+    // ---- 聚焦挂载：常驻三处 + 快速回复；动态挂载点也兜底（扫描没赶上时，
+    // 用户点进框里也能立刻挂上，能被聚焦说明它此刻可见） ----
     function onFocusIn(event) {
         const target = event.target;
         if (!(target instanceof HTMLTextAreaElement) || getHandle(target)) return;
-        for (const site of [...PERSISTENT, ...FOCUS]) {
+        for (const site of [...PERSISTENT, ...FOCUS, ...DYNAMIC]) {
             if (target.matches(site.selector)) {
                 if (siteEnabled(site.key)) void mount(target, site);
                 return;
