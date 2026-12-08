@@ -314,6 +314,10 @@ export function initList({ state, autosave }) {
             ensureLoaded();
             firstEnableNormalise();
             const ids = currentOrderIds();
+            // 拿不到任何条目 id = 原生列表还在重建中（或接口没就绪）：这遍装饰
+            // 直接放弃，等条目进来后的下一遍。硬跑下去会把分组头全插到列表
+            // 末尾（锚点全落空），state.normalize 那边也已对空 ids 做了防护。
+            if (!ids.length) return;
             state.normalize(ids);
             state.applyMask(getPromptOrder());
 
@@ -846,9 +850,12 @@ export function initList({ state, autosave }) {
         // 进来）才跳过，交给 60ms 的收尾那遍。词符计数陆续更新也会不断触发
         // 观察回调，但装饰齐了 needsDecorate 就是 false，不会反复白跑。
         if (needsDecorate()) {
+            // 渲染中途的判定看 DOM 不看接口：列表里还没有条目行、但我们手上有
+            // 分组数据（或接口能给出顺序）时，说明原生正在清空重建，先别装饰
+            const list = $list();
             const order = getPromptOrder();
-            const midRender = Array.isArray(order) && order.length > 0
-                && !$list()?.querySelector('li[data-pm-identifier]');
+            const midRender = !list?.querySelector('li[data-pm-identifier]')
+                && (state.groups.length > 0 || Object.keys(state.prompts).length > 0 || (Array.isArray(order) && order.length > 0));
             if (!midRender) {
                 decorate();
                 return;

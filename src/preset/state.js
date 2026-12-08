@@ -132,8 +132,14 @@ export class GroupState {
             .sort((a, b) => a.order - b.order)
             .map((g, i) => ({ ...g, order: i }));
         const groupIds = new Set(this.groups.map(g => g.id));
-        for (const id of Object.keys(this.prompts)) {
-            if (!validIds.has(id) || !groupIds.has(this.prompts[id]?.groupId)) delete this.prompts[id];
+        // 空 id 列表只可能是渲染中途/接口没就绪的瞬时状态，绝不能当成
+        // 「条目全删了」把归属映射清光（2026-12-09 实测事故：装饰在列表
+        // 被原生清空重建的瞬间跑了一遍，映射被清，随后自动保存把空映射
+        // 存进了预设，全部分组变空组）。有 id 时才做失效清理。
+        if (validIds.size) {
+            for (const id of Object.keys(this.prompts)) {
+                if (!validIds.has(id) || !groupIds.has(this.prompts[id]?.groupId)) delete this.prompts[id];
+            }
         }
     }
 
