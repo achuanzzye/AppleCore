@@ -487,8 +487,11 @@ export function initList({ state, autosave }) {
         if (e.target.id === 'settings_preset_openai') {
             autosave.cancelPending();
             state.presetName = ''; // 强制 ensureLoaded 重新按新预设加载
-            setTimeout(decorate, 60);
-            setTimeout(decorate, 400);
+            // 只补一刀 60ms 的门控装饰：ST 渲染落地后 MutationObserver 本来就会触发装饰，
+            // 这里只是抢个先。旧实现无条件在 60/400ms 各跑一次完整 decorate，有分组时
+            // 第二次会把分组头整批重刷一遍——用户看到的就是「有分组时多刷新一次」，
+            // 没分组时无头可刷所以看不出来。现在没活可干（needsDecorate 为假）就不跑。
+            setTimeout(() => { if (needsDecorate()) decorate(); }, 60);
         }
     }
 
@@ -785,7 +788,7 @@ export function initList({ state, autosave }) {
     document.addEventListener('pointercancel', onGripPointerUp);
     bindSortable();
     observer.observe(document.body, { childList: true, subtree: true });
-    const offEvent = onStEvent(getPresetChangedEventName(), () => { state.presetName = ''; autosave.cancelPending(); setTimeout(decorate, 60); });
+    const offEvent = onStEvent(getPresetChangedEventName(), () => { state.presetName = ''; autosave.cancelPending(); setTimeout(() => { if (needsDecorate()) decorate(); }, 60); });
     ensureGripCapture();
     decorate();
 

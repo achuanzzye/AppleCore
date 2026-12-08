@@ -38,8 +38,13 @@ export function saveCurrentPresetNow() {
  * 切换预设的 select 偏偏也在 #openai_settings 里面，它的 change 被误判成「编辑」，
  * 于是切换约 1 秒后列表被保存动作又重渲染了一次（刷新两次）。现在：
  *   - schedule() 只由真正的用户编辑调用，置 dirty 并防抖 1 秒；run() 没脏数据直接返回；
- *   - flush() 在切换预设的捕获阶段调用——赶在 ST 自己的 change 处理加载新预设之前，
- *     趁 oai_settings 还是旧预设，把旧预设的待保存改动先存掉；
+ *   - flush() 把待保存改动立刻存掉。触发点有两个，层层兜底：
+ *       a. 用户手指按到预设 select 的 pointerdown/touchstart（捕获阶段）——这时切换
+ *          还没开始，oai_settings 铁定还是旧预设，是最稳的存档点；
+ *       b. select 的 change 捕获阶段——赶在 ST 自己的 change 处理加载新预设之前。
+ *     只靠 (b) 时实测出过事：新建分组后立刻切换，回来分组没存上（删除分组那次间隔久、
+ *     1 秒防抖先跑完才显得正常）。TT 的切换时序和原版 ST 不完全一致，change 捕获
+ *     阶段 flush 扑空的原因没法在源码层完全确认，所以改用 (a) 在切换意图出现时就存。
  *   - cancelPending() 供切换后的重装饰路径调用，清掉残留的待保存，
  *     保证切换之后绝不会再冒出一次保存→重渲染。
  */
@@ -53,7 +58,10 @@ export function initAutosave({ isEnabled }) {
         if (!dirty) return;
         if (!isEnabled()) { dirty = false; return; }
         if (isGenerating()) {
-            if (!retried) { retried = true; timer = setTimeout(run, 3000); }
+            // 生成中不存，但脏标记必须留着并持续重试——旧实现只重试一次就把待保存
+            // 静默丢掉，之后切换预设时 flush 扑空、cancelPending 再把脏标记一清，
+            // 改动就永远丢了。现在只要还脏着就每 3 秒重试，直到存掉或被明确取消。
+            timer = setTimeout(run, 3000);
             return;
         }
         retried = false;
@@ -99,10 +107,17 @@ export function initAutosave({ isEnabled }) {
         // 捕获阶段（document 上）先于 ST 挂在 select 自身的 change 处理：先存旧预设，再放行切换
         if (e.target.id === 'settings_preset_openai') flush();
     };
+    const onPresetSelectPress = (e) => {
+        // 手指按到预设 select = 切换意图出现。此刻切换 machinery 还没动，
+        // oai_settings 还是旧预设，先把待保存改动存掉（见文件头 (a)）。
+        if (e.target.id === 'settings_preset_openai') flush();
+    };
 
     document.addEventListener('click', onClick, true);
     document.addEventListener('change', onChange, true);
     document.addEventListener('change', onPresetSwitchCapture, true);
+    document.addEventListener('pointerdown', onPresetSelectPress, true);
+    document.addEventListener('touchstart', onPresetSelectPress, true);
 
     return {
         schedule,
@@ -114,6 +129,8 @@ export function initAutosave({ isEnabled }) {
             document.removeEventListener('click', onClick, true);
             document.removeEventListener('change', onChange, true);
             document.removeEventListener('change', onPresetSwitchCapture, true);
+            document.removeEventListener('pointerdown', onPresetSelectPress, true);
+            document.removeEventListener('touchstart', onPresetSelectPress, true);
         },
     };
 }
