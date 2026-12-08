@@ -59,6 +59,14 @@ export function initSites({ siteEnabled }) {
 
     function scanDynamic() {
         if (destroyed) return;
+        // 常驻三处也走扫描：抽屉一打开（点击/切换角色都会触发扫描）就挂上，
+        // 和 TT 的「界面建好即挂载」一致，不等用户点进框里。不可见时不挂
+        // （隐藏状态量到的高度是 0）。已挂的靠对账保持同步。
+        for (const site of PERSISTENT) {
+            if (!siteEnabled(site.key)) continue;
+            const el = document.querySelector(site.selector);
+            if (el instanceof HTMLTextAreaElement && !getHandle(el) && visible(el)) void mount(el, site);
+        }
         for (const site of DYNAMIC) {
             if (!siteEnabled(site.key)) continue;
             document.querySelectorAll(site.selector).forEach(el => {
