@@ -1,4 +1,32 @@
 /* 设置面板 */
+#applecore_settings .applecore_panel_tools {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 6px;
+}
+#applecore_settings .applecore_refresh_btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 12px;
+    color: var(--SmartThemeBodyColor);
+    background: color-mix(in srgb, var(--SmartThemeBlurTintColor) 60%, transparent);
+    font-size: calc(var(--mainFontSize) * 0.9);
+    opacity: 0.7;
+    cursor: pointer;
+}
+#applecore_settings .applecore_refresh_btn:hover {
+    opacity: 1;
+}
+/* 已武装（等第二次点击确认）：标红提醒这一下点下去就真刷新了 */
+#applecore_settings .applecore_refresh_armed {
+    border-color: #e5534b;
+    color: #e5534b;
+    opacity: 1;
+    font-weight: bold;
+}
 #applecore_settings .applecore_tabs {
     display: flex;
     gap: 6px;
