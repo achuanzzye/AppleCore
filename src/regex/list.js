@@ -285,6 +285,10 @@ export function initRegexLists({ adapters }) {
         scope.decorating = true;
         try {
             ensureLoaded(scope);
+            // ST 正在重渲染这个列表的中间态（loadRegexScripts 先同步清空、await 模板、
+            // 再贴行）：数据里有脚本但 DOM 一行都没有时先别装饰——把分组头插进空列表，
+            // 等原生行落地后会被顶成乱序。行一落地观察者会立刻再跑一轮，那时再装饰。
+            if (!list.querySelector('.regex-script-label[id]') && scope.adapter.getScripts().length) return;
             firstEnableNormalise(scope);
             repairDomOrder(scope);
             const ids = currentOrderIds(scope);
@@ -762,10 +766,16 @@ export function initRegexLists({ adapters }) {
     let observerTimer = null;
     const observer = new MutationObserver(() => {
         if (destroyed) return;
+        // 立刻装饰，不用防抖等 150ms：ST 每次保存脚本（比如拖拽松手）都会
+        // loadRegexScripts 整体重渲染，裸列表（无分组头、无分组按钮、折叠组成员
+        // 全摊开）只要画出来一帧，用户肉眼就能看见一闪（实测截图）。观察者回调
+        // 是微任务，赶在下一帧绘制前把装饰补回去，这一帧就不会被看见；
+        // 再留一个 60ms 的尾随回合，兜住分多步落地的原生渲染。
+        for (const scope of scopes) if (needsDecorate(scope)) decorate(scope);
         clearTimeout(observerTimer);
         observerTimer = setTimeout(() => {
             for (const scope of scopes) if (needsDecorate(scope)) decorate(scope);
-        }, 150);
+        }, 60);
     });
 
     // ---------- 启动 / 销毁 ----------
