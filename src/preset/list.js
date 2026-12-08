@@ -250,6 +250,38 @@ export function initList({ state, autosave }) {
      * 一起重建，所以每次 decorate 都要检查补挂；footer 还没渲染出来就跳过，
      * observer 等它出现后会再触发。
      */
+    // ---------- 整个条目列表的折叠（表头行右边的折叠钮） ----------
+    // 「名称」那行表头本来就空着，右边挂一个折叠钮：点一下整个列表只剩表头一行，
+    // 折叠后表头右边显示分组数量。纯视图状态，不进预设数据，用 localStorage 记。
+    // 折叠类挂在 <ul> 本身——ST 重渲染只换 <ul> 的子元素，类不会被冲掉；
+    // 表头行是 ST 每次渲染重建的，所以钮和计数由 decorate 每次检查补挂/刷新。
+    let listCollapsed = false;
+    try { listCollapsed = localStorage.getItem('applecore:promptListCollapsed') === '1'; } catch { /* 读不到就当展开 */ }
+
+    function ensureListFold(list) {
+        list.classList.toggle('applecore-list-collapsed', listCollapsed);
+        const head = list.querySelector('.completion_prompt_manager_list_head');
+        if (!head) return;
+        let wrap = head.querySelector('.applecore-list-fold-wrap');
+        if (!wrap) {
+            wrap = document.createElement('span');
+            wrap.className = 'applecore-list-fold-wrap';
+            wrap.innerHTML = `<span class="applecore-list-fold-count"></span><span class="applecore-list-fold fa-solid" title="折叠/展开整个列表"></span>`;
+            head.append(wrap);
+        }
+        wrap.querySelector('.applecore-list-fold-count').textContent = `${state.groups.length} 个分组`;
+        const icon = wrap.querySelector('.applecore-list-fold');
+        icon.classList.toggle('fa-chevron-down', listCollapsed);
+        icon.classList.toggle('fa-chevron-up', !listCollapsed);
+    }
+
+    function toggleListFold() {
+        listCollapsed = !listCollapsed;
+        try { localStorage.setItem('applecore:promptListCollapsed', listCollapsed ? '1' : '0'); } catch { /* 存不下就算了，本次会话内有效 */ }
+        const list = $list();
+        if (list) ensureListFold(list);
+    }
+
     function ensureNewGroupButton() {
         const footer = document.querySelector('.completion_prompt_manager_footer');
         if (!footer || footer.querySelector('.applecore-group-new')) return;
@@ -280,6 +312,7 @@ export function initList({ state, autosave }) {
                 else el.remove();
             });
             ensureNewGroupButton();
+            ensureListFold(list);
 
             const items = new Map([...list.querySelectorAll('li[data-pm-identifier]')].map(li => [li.dataset.pmIdentifier, li]));
 
@@ -437,6 +470,13 @@ export function initList({ state, autosave }) {
 
     function onListClick(e) {
         const list = $list();
+        // 表头行右边的整个列表折叠钮
+        const foldBtn = e.target.closest?.('.applecore-list-fold');
+        if (foldBtn && list?.contains(foldBtn)) {
+            e.preventDefault(); e.stopPropagation();
+            toggleListFold();
+            return;
+        }
         // 条目上的分组按钮
         const btn = e.target.closest?.('.applecore-group-btn');
         if (btn && list?.contains(btn)) {
@@ -765,6 +805,8 @@ export function initList({ state, autosave }) {
         if (!list || destroyed) return false;
         const footer = document.querySelector('.completion_prompt_manager_footer');
         if (footer && !footer.querySelector('.applecore-group-new')) return true; // 原生操作行已渲染但我们的新建按钮还没挂上
+        const head = list.querySelector('.completion_prompt_manager_list_head');
+        if (head && !head.querySelector('.applecore-list-fold-wrap')) return true; // 表头已渲染但折叠钮还没挂上
         if (state.groups.length && !list.querySelector(`.${HEADER_CLASS}`)) return true;
         // 原生重渲染出来的新条目没有装饰标记——见到就说明该重新装饰了
         return !!list.querySelector('li[data-pm-identifier]:not(.applecore-decorated)');
@@ -831,7 +873,8 @@ export function initList({ state, autosave }) {
         closeMenu();
         document.querySelector('.applecore-group-new')?.remove();
         const list = $list();
-        list?.classList.remove('applecore-groups-on');
+        list?.classList.remove('applecore-groups-on', 'applecore-list-collapsed');
+        list?.querySelector('.applecore-list-fold-wrap')?.remove();
         list?.querySelectorAll(`.${HEADER_CLASS}`).forEach(el => el.remove());
         list?.querySelectorAll('li[data-pm-identifier]').forEach(li => {
             li.classList.remove('applecore-group-member', 'applecore-member-collapsed', 'applecore-member-group-off', 'applecore-decorated');

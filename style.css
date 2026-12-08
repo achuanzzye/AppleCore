@@ -224,6 +224,50 @@
 #completion_prompt_manager_list.applecore-groups-on .prompt_manager_prompt_tokens {
     display: none !important;
 }
+/* 光藏数字还不够：主题通常给词符留了固定的一列（grid 的第四列）或用右边距
+   占位，数字没了空位还在，图标照样被挤在中间。这里把条目行改回三列
+   （拖柄/名字/操作簇）并收掉右边距，把那列彻底还给图标。主题若用 flex
+   布局，grid-template-columns 自动失效，右边距那条单独生效，无副作用 */
+#completion_prompt_manager_list.applecore-groups-on li.completion_prompt_manager_prompt {
+    grid-template-columns: auto minmax(0, 1fr) auto !important;
+    padding-right: 6px !important;
+}
+
+/* 预设分组：整个条目列表的折叠（「名称」旁的折叠钮）——只剩表头一行，
+   其余条目/分组头/分隔线全藏。折叠类挂在 <ul> 本身上，ST 重渲染只换子元素、
+   不换 <ul>，所以状态不会被原生刷新冲掉 */
+#completion_prompt_manager_list.applecore-list-collapsed > li:not(.completion_prompt_manager_list_head) {
+    display: none !important;
+}
+/* 折叠钮挂在表头行最右边（那一行本来就空着）：平时只一个箭头，
+   折叠后旁边多出分组计数，把空位利用起来 */
+#completion_prompt_manager_list .applecore-list-fold-wrap {
+    margin-left: auto !important;
+    display: inline-flex !important;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+}
+#completion_prompt_manager_list .applecore-list-fold-count {
+    display: none;
+    font-size: calc(var(--mainFontSize) * 0.85);
+    opacity: 0.65;
+}
+#completion_prompt_manager_list.applecore-list-collapsed .applecore-list-fold-count {
+    display: inline;
+}
+#completion_prompt_manager_list .applecore-list-fold {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    cursor: pointer;
+    opacity: 0.75;
+}
+#completion_prompt_manager_list .applecore-list-fold:hover {
+    opacity: 1;
+}
 #completion_prompt_manager_list .applecore-group-btn:hover {
     opacity: 1;
 }
