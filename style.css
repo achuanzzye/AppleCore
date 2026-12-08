@@ -381,3 +381,192 @@
 #applecore_group_menu .applecore-menu-item:hover {
     background: color-mix(in srgb, var(--SmartThemeQuoteColor) 20%, transparent);
 }
+
+/* 正则分组：分组头（插在原生正则列表里的 <div>，三个列表共用 .applecore-regex-list 作用域）。
+   规则与预设分组的分组头一一对应，长相保持全插件统一；正则行本身是 flex 容器，
+   分组头同样用 !important 钉成一整行，防主题把子元素拆散。 */
+.applecore-regex-list > .applecore-group-header {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    float: none !important;
+    gap: 6px;
+    min-height: 36px;
+    padding: 4px 8px;
+    margin-top: 6px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-left: 3px solid var(--SmartThemeQuoteColor);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--SmartThemeBlurTintColor) 65%, transparent);
+    color: var(--SmartThemeBodyColor);
+}
+.applecore-regex-list > .applecore-group-header:first-child {
+    margin-top: 0;
+}
+.applecore-regex-list .applecore-group-header > * {
+    flex: none !important;
+    float: none !important;
+    width: auto !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+}
+.applecore-regex-list .applecore-group-grip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    min-height: 30px;
+    opacity: 0.5;
+    cursor: grab;
+    touch-action: none;
+}
+.applecore-regex-list .applecore-group-grip:active {
+    cursor: grabbing;
+}
+.applecore-regex-list .applecore-group-chevron {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    min-height: 30px;
+    cursor: pointer;
+}
+.applecore-regex-list .applecore-group-header .applecore-group-name {
+    flex: 1 1 auto !important;
+    min-width: 0;
+    text-align: left !important;
+    font-weight: bold;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.applecore-regex-list .applecore-group-name-edit {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+.applecore-regex-list .applecore-group-count {
+    opacity: 0.7;
+    font-size: calc(var(--mainFontSize) * 0.85);
+}
+.applecore-regex-list .applecore-group-actions {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 2px;
+}
+.applecore-regex-list .applecore-group-actions > span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    flex: none;
+    cursor: pointer;
+    opacity: 0.75;
+}
+.applecore-regex-list .applecore-group-actions > span:hover {
+    opacity: 1;
+}
+.applecore-regex-list .applecore-group-toggle {
+    color: var(--SmartThemeQuoteColor);
+    opacity: 1 !important;
+}
+.applecore-regex-list .applecore-group-toggle i {
+    font-size: calc(var(--mainFontSize) * 1.2);
+}
+.applecore-regex-list .applecore-group-off .applecore-group-toggle {
+    color: inherit;
+    opacity: 0.5 !important;
+}
+.applecore-regex-list .applecore-group-delete-arm .applecore-group-delete {
+    color: #e5534b;
+    opacity: 1 !important;
+}
+.applecore-regex-list .applecore-group-header-dragging {
+    position: relative;
+    z-index: 5;
+    opacity: 0.85;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.applecore-regex-list.applecore-group-dragging {
+    user-select: none;
+}
+.applecore-regex-list .applecore-drop-after {
+    box-shadow: 0 3px 0 0 var(--SmartThemeQuoteColor) !important;
+}
+.applecore-regex-list .applecore-drop-before {
+    box-shadow: 0 -3px 0 0 var(--SmartThemeQuoteColor) !important;
+}
+
+/* 正则分组：成员状态与行内分组按钮 */
+.applecore-regex-list .applecore-member-collapsed {
+    display: none !important;
+}
+.applecore-regex-list .applecore-member-group-off {
+    opacity: 0.55;
+}
+.applecore-regex-list .applecore-group-btn {
+    cursor: pointer;
+    padding: 0 !important;
+    margin: 0 !important;
+    font-size: calc(var(--mainFontSize) * 0.95);
+    opacity: 0.7;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    flex: none !important;
+    box-sizing: border-box !important;
+}
+.applecore-regex-list .applecore-group-btn:hover {
+    opacity: 1;
+}
+/* 没有原生 sortable 时（还没初始化好）藏起依赖拖拽的提示不现实，这里只弱化拖柄 */
+.applecore-regex-list.applecore-no-sortable .applecore-group-grip {
+    opacity: 0.25;
+}
+
+/* 正则分组：新建分组按钮挂在各分区分标题行末尾 */
+.applecore-regex-block-head {
+    display: flex !important;
+    align-items: center;
+}
+.applecore-regex-block-head .applecore-group-new {
+    margin-left: auto;
+    flex: none;
+}
+
+/* 正则分组：条目菜单（与预设分组菜单同款，独立 id 避免两个模块同时开着时串扰） */
+#applecore_regex_group_menu {
+    position: fixed;
+    z-index: 10000;
+    min-width: 180px;
+    max-width: calc(100vw - 16px);
+    padding: 4px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 6px;
+    background: var(--SmartThemeBlurTintColor);
+    backdrop-filter: blur(var(--SmartThemeBlurStrength));
+    color: var(--SmartThemeBodyColor);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+#applecore_regex_group_menu .applecore-menu-item {
+    padding: 8px 10px;
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    border-radius: 4px;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+#applecore_regex_group_menu .applecore-menu-item:hover {
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 20%, transparent);
+}
