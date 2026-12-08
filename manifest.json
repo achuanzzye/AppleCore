@@ -1,0 +1,15 @@
+{
+    "display_name": "AppleCore",
+    "loading_order": 100,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "achuanzzye",
+    "version": "0.1.0",
+    "homePage": "https://github.com/achuanzzye/AppleCore",
+    "auto_update": true,
+    "hooks": {
+        "activate": "init"
+    }
+}

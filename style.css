@@ -1,0 +1,187 @@
+/* 设置面板 */
+#applecore_settings .applecore_tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+#applecore_settings .applecore_tabs::-webkit-scrollbar {
+    display: none;
+}
+#applecore_settings .applecore_tab {
+    flex: none;
+    padding: 4px 12px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 12px;
+    color: var(--SmartThemeBodyColor);
+    background: color-mix(in srgb, var(--SmartThemeBlurTintColor) 60%, transparent);
+    font-size: calc(var(--mainFontSize) * 0.9);
+    opacity: 0.7;
+}
+#applecore_settings .applecore_tab_active {
+    border-color: var(--SmartThemeQuoteColor);
+    color: var(--SmartThemeQuoteColor);
+    font-weight: bold;
+    opacity: 1;
+}
+
+#applecore_settings .applecore_module {
+    margin-bottom: 6px;
+    padding: 4px 8px;
+    border-left: 3px solid var(--SmartThemeQuoteColor);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--SmartThemeBlurTintColor) 50%, transparent);
+}
+#applecore_settings .applecore_module_off {
+    border-left-color: var(--SmartThemeBorderColor);
+    opacity: 0.75;
+}
+#applecore_settings .applecore_module_head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+#applecore_settings .applecore_module_text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+#applecore_settings .applecore_module_text small {
+    opacity: 0.7;
+}
+#applecore_settings .applecore_fields {
+    margin: 6px 0 2px 26px;
+    padding-left: 8px;
+    border-left: 1px solid var(--SmartThemeBorderColor);
+}
+#applecore_settings .applecore_module_off .applecore_fields {
+    display: none;
+}
+#applecore_settings .applecore_text_field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 6px 0;
+}
+#applecore_settings .applecore_check_field {
+    margin: 4px 0;
+}
+
+/* 预设分组：工具条 */
+#applecore_group_toolbar {
+    display: flex;
+    margin: 4px 0;
+}
+#applecore_group_toolbar .applecore-group-new {
+    min-height: 32px;
+}
+
+/* 预设分组：分组头行（插在原生条目列表里的 <li>） */
+#completion_prompt_manager_list .applecore-group-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 4px 8px;
+    margin-top: 6px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-left: 3px solid var(--SmartThemeQuoteColor);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--SmartThemeBlurTintColor) 65%, transparent);
+    color: var(--SmartThemeBodyColor);
+    list-style: none;
+    box-sizing: border-box;
+    max-width: 100%;
+}
+#completion_prompt_manager_list .applecore-group-grip {
+    opacity: 0.5;
+    cursor: grab;
+    padding: 6px 2px;
+}
+#completion_prompt_manager_list .applecore-group-chevron {
+    cursor: pointer;
+    padding: 6px 4px;
+    min-width: 20px;
+    text-align: center;
+}
+#completion_prompt_manager_list .applecore-group-name {
+    flex: 1;
+    font-weight: bold;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#completion_prompt_manager_list .applecore-group-count {
+    opacity: 0.7;
+    font-size: calc(var(--mainFontSize) * 0.85);
+}
+#completion_prompt_manager_list .applecore-group-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+#completion_prompt_manager_list .applecore-group-actions > span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    min-height: 32px;
+    cursor: pointer;
+    opacity: 0.75;
+}
+#completion_prompt_manager_list .applecore-group-actions > span:hover {
+    opacity: 1;
+}
+/* 整组上下移常驻：原生 sortable 若不认分组头（它不是原生条目），拖头可能拖不动，箭头保底 */
+#completion_prompt_manager_list .applecore-group-toggle {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    cursor: pointer;
+}
+
+/* 预设分组：成员状态 */
+#completion_prompt_manager_list .applecore-member-collapsed {
+    display: none !important;
+}
+#completion_prompt_manager_list .applecore-member-group-off {
+    opacity: 0.55;
+}
+#completion_prompt_manager_list .applecore-group-btn {
+    cursor: pointer;
+    padding: 6px;
+    opacity: 0.8;
+}
+#completion_prompt_manager_list .applecore-group-btn:hover {
+    opacity: 1;
+}
+
+/* 预设分组：条目菜单 */
+#applecore_group_menu {
+    position: fixed;
+    z-index: 10000;
+    min-width: 180px;
+    max-width: calc(100vw - 16px);
+    padding: 4px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 6px;
+    background: var(--SmartThemeBlurTintColor);
+    backdrop-filter: blur(var(--SmartThemeBlurStrength));
+    color: var(--SmartThemeBodyColor);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+#applecore_group_menu .applecore-menu-item {
+    padding: 8px 10px;
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    border-radius: 4px;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+#applecore_group_menu .applecore-menu-item:hover {
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 20%, transparent);
+}
