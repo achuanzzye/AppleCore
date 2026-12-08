@@ -839,8 +839,23 @@ export function initList({ state, autosave }) {
     let observerTimer = null;
     const observer = new MutationObserver(() => {
         if (decorating || destroyed) return;
+        // 原版酒馆点条目开关会整表重渲染（TT 不会）。重渲染后的原生列表要是
+        // 先画出来再等防抖补装饰，整块就会闪一下生的（实测录屏：分组头消失、
+        // 词符计数露出、列表变高再缩回）。观察回调是微任务、卡在绘制之前，
+        // 所以需要装饰时立刻同步补上；只有渲染中途（数据里有条目但 DOM 还没
+        // 进来）才跳过，交给 60ms 的收尾那遍。词符计数陆续更新也会不断触发
+        // 观察回调，但装饰齐了 needsDecorate 就是 false，不会反复白跑。
+        if (needsDecorate()) {
+            const order = getPromptOrder();
+            const midRender = Array.isArray(order) && order.length > 0
+                && !$list()?.querySelector('li[data-pm-identifier]');
+            if (!midRender) {
+                decorate();
+                return;
+            }
+        }
         clearTimeout(observerTimer);
-        observerTimer = setTimeout(() => { if (needsDecorate()) decorate(); }, 150);
+        observerTimer = setTimeout(() => { if (needsDecorate()) decorate(); }, 60);
     });
 
     // ---------- 启动 / 销毁 ----------
