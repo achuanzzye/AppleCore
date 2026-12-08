@@ -773,13 +773,18 @@
 .acf-tools {
     display: flex;
     gap: 8px;
-    align-items: stretch;
+    align-items: center;
 }
-/* 搜索框与排序按钮等高（主题的 text_pole 高度和按钮内边距各算各的，不钉就参差） */
+/* 搜索框与排序按钮等高：主题会给 .text_pole 钉高度（还带 !important），
+   我们也用 !important 钉回 38px，不然两边各执一词、高度永远对不齐 */
 .acf-tools .acf-search,
 .acf-tools .acf-sort {
-    height: 38px;
+    height: 38px !important;
     box-sizing: border-box;
+}
+.acf-tools .acf-search {
+    padding: 0 10px;
+    line-height: normal;
 }
 .acf-sort {
     display: inline-flex;
