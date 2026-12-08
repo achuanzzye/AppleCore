@@ -41,6 +41,7 @@ function searchSnippet(text, query) {
 
 export function initFloorManager({ isEnabled }) {
     let win = null;
+    let closeBtn = null;
     let listView = null;
     let editorView = null;
     let rowsBox = null;
@@ -109,7 +110,7 @@ export function initFloorManager({ isEnabled }) {
         const title = el('div', 'acf-title', '楼层管理器');
         countLabel = el('span', 'acf-count');
         title.append(countLabel);
-        const closeBtn = el('button', 'acf-btn acf-close', '✕');
+        closeBtn = el('button', 'acf-btn acf-close', '✕');
         closeBtn.type = 'button';
         closeBtn.addEventListener('click', closeWindow);
         head.append(title, closeBtn);
@@ -197,12 +198,15 @@ export function initFloorManager({ isEnabled }) {
         }
         if (editorView) editorView.hidden = true;
         if (listView) listView.hidden = false;
+        if (closeBtn) closeBtn.hidden = false;
     }
 
     function openEditor(index) {
         if (!win) buildWindow();
         listView.hidden = true;
         editorView.hidden = false;
+        // 编辑页有自己的返回/保存，窗口的大叉号在这一页是多余的，藏起来
+        if (closeBtn) closeBtn.hidden = true;
         destroyEditor = openFloorEditor(editorView, {
             index,
             onExit: () => {
