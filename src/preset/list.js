@@ -314,6 +314,10 @@ export function initList({ state, autosave }) {
             ensureLoaded();
             firstEnableNormalise();
             const ids = currentOrderIds();
+            // 拿不到任何条目 id = 原生列表还在重建中（或接口没就绪）：这遍装饰
+            // 直接放弃，等条目进来后的下一遍。硬跑下去会把分组头全插到列表
+            // 末尾（锚点全落空），state.normalize 那边也已对空 ids 做了防护。
+            if (!ids.length) return;
             state.normalize(ids);
             state.applyMask(getPromptOrder());
 
@@ -839,8 +843,26 @@ export function initList({ state, autosave }) {
     let observerTimer = null;
     const observer = new MutationObserver(() => {
         if (decorating || destroyed) return;
+        // 原版酒馆点条目开关会整表重渲染（TT 不会）。重渲染后的原生列表要是
+        // 先画出来再等防抖补装饰，整块就会闪一下生的（实测录屏：分组头消失、
+        // 词符计数露出、列表变高再缩回）。观察回调是微任务、卡在绘制之前，
+        // 所以需要装饰时立刻同步补上；只有渲染中途（数据里有条目但 DOM 还没
+        // 进来）才跳过，交给 60ms 的收尾那遍。词符计数陆续更新也会不断触发
+        // 观察回调，但装饰齐了 needsDecorate 就是 false，不会反复白跑。
+        if (needsDecorate()) {
+            // 渲染中途的判定看 DOM 不看接口：列表里还没有条目行、但我们手上有
+            // 分组数据（或接口能给出顺序）时，说明原生正在清空重建，先别装饰
+            const list = $list();
+            const order = getPromptOrder();
+            const midRender = !list?.querySelector('li[data-pm-identifier]')
+                && (state.groups.length > 0 || Object.keys(state.prompts).length > 0 || (Array.isArray(order) && order.length > 0));
+            if (!midRender) {
+                decorate();
+                return;
+            }
+        }
         clearTimeout(observerTimer);
-        observerTimer = setTimeout(() => { if (needsDecorate()) decorate(); }, 150);
+        observerTimer = setTimeout(() => { if (needsDecorate()) decorate(); }, 60);
     });
 
     // ---------- 启动 / 销毁 ----------
