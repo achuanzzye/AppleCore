@@ -24,7 +24,7 @@ const PHRASES = {
     Next: '下一个', Previous: '上一个', All: '全部',
     'Case sensitive': '区分大小写', 'Regular expression': '正则表达式', 'Whole word': '全词匹配',
     'Replace all': '全部替换', Close: '关闭', 'Toggle replace': '展开替换',
-    'No matches': '没有匹配', 'Invalid regular expression': '正则表达式无效',
+    'No matches': '没有匹配', 'Invalid regular expression': '正则表达式无效', Fullscreen: '全屏',
     'current match': '当前匹配', 'on line': '行',
     'replaced match on line $': '已替换第 $ 行的匹配', 'replaced $ matches': '已替换 $ 处匹配',
 };
@@ -114,6 +114,7 @@ export async function mountEditor(source, { language = null, format = null, sync
         language,
         phrases: PHRASES,
         onCopy: copyText,
+        onFullscreen: () => openEditorFullscreen(source),
         onChange() {
             // 每次编辑先静默同步 value（任何时刻读 textarea 都是新值），
             // 需要事件的挂载点再防抖派发 input，模拟真人打字。

@@ -319,7 +319,7 @@ function resizeHandle(host, resize) {
  * Formatting is isolated from adjacent edits in undo history.
  * AppleCore 新增 options.language：'css' | 'json' | 'javascript' | 'macro' | 'replace'。
  */
-export function createCodeMirrorView(host, { isolated, doc, readOnly, ariaLabel, describedBy = null, onChange, onCopy, phrases = {}, placeholder: hint = '', selection = undefined, resize = 'none', format = null, language = null }) {
+export function createCodeMirrorView(host, { isolated, doc, readOnly, ariaLabel, describedBy = null, onChange, onCopy, onFullscreen = null, phrases = {}, placeholder: hint = '', selection = undefined, resize = 'none', format = null, language = null }) {
     const parent = isolated ? host.attachShadow({ mode: 'open' }) : host;
     for (const type of ['beforeinput', 'input']) parent.addEventListener(type, event => event.stopPropagation());
     const permissions = new Compartment();
@@ -365,6 +365,8 @@ export function createCodeMirrorView(host, { isolated, doc, readOnly, ariaLabel,
             searchPanelOpen(view.state) ? closeSearchPanel(view) : openSearchPanel(view);
         });
         button('Copy all', 'M5.5 5.5h8v8h-8ZM2.5 10.5v-8h8', () => onCopy(view.state.doc.toString()));
+        // AppleCore 新增：全屏按钮（原生展开按钮已由脚本隐藏，全屏走这里）
+        if (onFullscreen) button('Fullscreen', 'M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10', () => onFullscreen());
         const update = () => {
             const searching = searchPanelOpen(view.state);
             if (formatButton) formatButton.disabled = view.state.readOnly;
