@@ -12,6 +12,10 @@
 //   实测表现为分组先跳到末尾、只能一条条挪）。另外把分组头写进 sortable 的 cancel
 //   选项、并在列表捕获阶段拦下拖柄的 pointerdown/touchstart，不让原生 sortable
 //   把分组头也当成可拖条目抢走手势。
+//   空组没有成员可锚定：decorate 时已有分组头原地保留，列表被原生重建后则按 state 里
+//   持久化的 beforeKey 锚点复位，否则空组永远被弹回列表末尾。条目拖到分组头上松手 =
+//   移入该组段尾——原生 sortable 的占位符只在可拖条目之间定位，条目落不到末尾空组头
+//   的下方，只能靠落点命中补这一手。
 //   分组名一律行内编辑（不用 ST 弹窗，它的 INPUT 类型在 TT 上是坏的），删除用两步确认。
 
 import { getPresetChangedEventName, getPromptOrder, getPresetName, onStEvent, savePromptOrder } from './st.js';
@@ -119,9 +123,14 @@ export function initList({ state, autosave }) {
 
     // ---------- 装饰 ----------
 
-    function buildHeader(group, count) {
-        const li = document.createElement('li');
-        li.className = HEADER_CLASS + (group.enabled ? '' : ' applecore-group-off');
+    /** 把分组头的内容/状态刷到一个（新建或已有的）<li> 上。已有的头原地刷新时，
+     *  删除两步确认的武装态、整组拖拽中的样式类要保住，不能被 className 重置冲掉。 */
+    function fillHeader(li, group, count) {
+        const keepArm = li.classList.contains('applecore-group-delete-arm');
+        const keepDragging = li.classList.contains('applecore-group-header-dragging');
+        li.className = HEADER_CLASS + (group.enabled ? '' : ' applecore-group-off')
+            + (keepArm ? ' applecore-group-delete-arm' : '')
+            + (keepDragging ? ' applecore-group-header-dragging' : '');
         li.dataset.groupId = group.id;
         // 一整行：[拖柄][折叠箭头][名字][条数][动作簇：上移/下移/整组开关/重命名/删除]
         // 整组开关用图标（和酒馆助手的脚本分组一致），不用 checkbox——主题的卡片样式会把它挤变形。
@@ -135,9 +144,13 @@ export function initList({ state, autosave }) {
                 <span class="applecore-group-move" data-dir="1" title="整组下移"><i class="fa-solid fa-arrow-down"></i></span>
                 <span class="applecore-group-toggle" title="整组开关"><i class="fa-solid ${group.enabled ? 'fa-toggle-on' : 'fa-toggle-off'}"></i></span>
                 <span class="applecore-group-rename" title="重命名"><i class="fa-solid fa-pen"></i></span>
-                <span class="applecore-group-delete" title="删除分组（条目保留）"><i class="fa-solid fa-trash-can"></i></span>
+                <span class="applecore-group-delete" title="${keepArm ? '再点一次删除分组' : '删除分组（条目保留）'}"><i class="fa-solid ${keepArm ? 'fa-check' : 'fa-trash-can'}"></i></span>
             </span>`;
         return li;
+    }
+
+    function buildHeader(group, count) {
+        return fillHeader(document.createElement('li'), group, count);
     }
 
     // ---------- 分组名行内编辑（不用任何弹窗） ----------
@@ -237,16 +250,50 @@ export function initList({ state, autosave }) {
             state.normalize(ids);
             state.applyMask(getPromptOrder());
 
-            list.querySelectorAll(`.${HEADER_CLASS}`).forEach(el => el.remove());
+            // 分组头不再无条件删光重建：列表没被原生重渲染时，DOM 里的头原地保留、只刷新
+            // 内容。非空组靠第一个成员锚定，删了重插没损失；但空组没有任何成员可锚，
+            // 旧做法只能 append 到列表末尾——空组被拖到哪，下一次重装饰就把它弹回末尾，
+            // 看起来就是「拖不动、越不过前面的组」（实测 bug）。只有已删除分组的头才真的移除。
+            const headerEls = new Map();
+            list.querySelectorAll(`.${HEADER_CLASS}`).forEach(el => {
+                if (state.groupById(el.dataset.groupId)) headerEls.set(el.dataset.groupId, el);
+                else el.remove();
+            });
             ensureToolbar(list);
 
             const items = new Map([...list.querySelectorAll('li[data-pm-identifier]')].map(li => [li.dataset.pmIdentifier, li]));
-            for (const group of state.groups) {
+
+            // 空组的持久化锚点解析：'p:<id>' → 该条目元素；'g:<id>' → 该组头元素；null → 末尾
+            const resolveAnchor = (beforeKey) => {
+                if (!beforeKey) return null;
+                return beforeKey.startsWith('p:')
+                    ? items.get(beforeKey.slice(2)) ?? null
+                    : headerEls.get(beforeKey.slice(2)) ?? null;
+            };
+
+            // 倒序处理：相邻空组的 beforeKey 会指向「排在它后面的那个空组头」，
+            // 先把后面的组放好，前面的组才有锚点可插，相对顺序才保得住。
+            for (const group of [...state.groups].reverse()) {
                 const members = state.membersOf(group.id, ids);
-                const header = buildHeader(group, members.length);
-                const anchor = members.length ? items.get(members[0]) : null;
-                if (anchor) anchor.before(header);
-                else list.append(header); // 空组先挂在列表末尾，有条目进来后按位置走
+                let header = headerEls.get(group.id);
+                if (header) {
+                    // 行内改名进行中别刷内容，会把输入框冲掉
+                    if (!header.querySelector('.applecore-group-name-edit')) fillHeader(header, group, members.length);
+                } else {
+                    header = buildHeader(group, members.length);
+                }
+                headerEls.set(group.id, header);
+                if (members.length) {
+                    // 非空组始终靠第一个成员锚定
+                    const anchor = items.get(members[0]);
+                    if (anchor && header.nextElementSibling !== anchor) anchor.before(header);
+                } else if (header.parentElement !== list) {
+                    // 空组且头不在列表里（列表被原生重建过）：按 beforeKey 复位，锚点找不到就末尾
+                    const target = resolveAnchor(group.beforeKey);
+                    if (target && target !== header) target.before(header);
+                    else list.append(header);
+                }
+                // 空组且头已在列表里：原地不动——它现在的位置就是被记住的位置
             }
             for (const [id, li] of items) {
                 const gid = state.groupOf(id);
@@ -466,11 +513,56 @@ export function initList({ state, autosave }) {
         } catch { /* 选项读不到就算了，还有捕获阶段拦截兜底 */ }
     }
 
+    // 条目拖拽的落点追踪：sortstart 记下在拖哪一条，拖动期间记最后指针坐标，
+    // sortstop 时判断是不是落在了分组头上（见 bindSortable 里的说明）。
+    let itemDragId = null;
+    let itemDragPoint = null;
+
+    function onItemDragPointerMove(e) {
+        if (itemDragId) itemDragPoint = { x: e.clientX, y: e.clientY };
+    }
+
+    /** 坐标命中的分组头：先 elementFromPoint；拖拽时指针上盖着 sortable 的 helper 克隆，
+     *  它会把命中挡成条目本身，所以再用各分组头的矩形兜底扫一遍。 */
+    function headerAtPoint(x, y, list) {
+        const hit = document.elementFromPoint(x, y)?.closest?.(`.${HEADER_CLASS}`);
+        if (hit && list.contains(hit)) return hit;
+        for (const h of list.querySelectorAll(`.${HEADER_CLASS}`)) {
+            const r = h.getBoundingClientRect();
+            if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return h;
+        }
+        return null;
+    }
+
     function bindSortable() {
         if (!window.jQuery) return;
         const $ = window.jQuery;
-        // 只剩条目拖拽的收尾：分组头已被 cancel 选项排除，不会再有 sortable 拖分组头这回事
+        document.addEventListener('pointermove', onItemDragPointerMove);
+        $(document).on('sortstart.applecore', `#${LIST_ID}`, (event, ui) => {
+            itemDragId = ui.item?.attr('data-pm-identifier') ?? ui.item?.[0]?.dataset.pmIdentifier ?? null;
+            itemDragPoint = null;
+        });
+        // 条目拖拽的收尾：分组头已被 cancel 选项排除，不会再有 sortable 拖分组头这回事
         $(document).on('sortstop.applecore', `#${LIST_ID}`, () => {
+            const promptId = itemDragId;
+            const point = itemDragPoint;
+            itemDragId = null;
+            itemDragPoint = null;
+            // 拖到分组头上松手 = 移入该组（追加到段尾）。为什么需要这一手：原生 sortable
+            // 的 items 只含条目，占位符只在条目之间定位，条目永远落不到「列表末尾一个
+            // 非条目元素（空组头）」的下方，空组在末尾时就是死区，条目怎么拖都进不去。
+            // 注意时序：ST 自己的 update 在 sortstop 之前已按当时 DOM 顺序写过 prompt_order，
+            // 我们在这里再搬一次节点后走 afterMutation，里面的 syncApiOrder 会把顺序纠正回来。
+            if (promptId && point) {
+                const list = $list();
+                const header = list ? headerAtPoint(point.x, point.y, list) : null;
+                if (header?.dataset.groupId) {
+                    moveItemNode(promptId, header.dataset.groupId); // 先按旧归属搬节点，再改归属映射，两边对齐
+                    state.movePrompt(promptId, header.dataset.groupId);
+                    afterMutation();
+                    return;
+                }
+            }
             afterPositionChange();
         });
     }
@@ -538,13 +630,26 @@ export function initList({ state, autosave }) {
         }
     }
 
+    const isVisibleEl = el => !!el && (el.offsetHeight > 0 || el.getClientRects().length > 0);
+
+    /**
+     * 指示线要画的边界元素：不能直接用块的首/尾元素——折叠块的成员是 display:none，
+     * 线画在它们身上根本看不见（实测：拖过柏宝箱迁移来的折叠组时没有落点线，展开的组却有）。
+     * 所以从该方向的边界往回找最后一个「看得见」的元素；折叠块自然落到分组头本身，
+     * 线画在头下沿，位置语义不变。注意这只决定线画在哪，松手搬段仍按块的真实首尾元素走。
+     */
+    function visibleBoundary(block, after) {
+        const els = after ? [...block.els].reverse() : block.els;
+        return els.find(isVisibleEl) ?? (after ? block.last : block.first);
+    }
+
     function setDropTarget(drag, target) {
         const prev = drag.target;
         if (prev?.block === target?.block && prev?.after === target?.after) return;
         clearDropIndicator(drag);
         drag.target = target;
         if (target) {
-            const el = target.after ? target.block.last : target.block.first;
+            const el = visibleBoundary(target.block, target.after);
             el.classList.add(target.after ? 'applecore-drop-after' : 'applecore-drop-before');
             drag.markedEl = el;
         }
@@ -592,6 +697,10 @@ export function initList({ state, autosave }) {
             drag.blocks = list ? snapshotBlocks(list, new Set(drag.segment)) : [];
         }
         e.preventDefault();
+        // 分组头用 transform 跟随指针位移：拖动中不搬节点，用户至少要明确看到「在拖的是哪一组、
+        // 拖到了哪」。transform 只是视觉位移，不影响布局；块快照在拖动开始时（还没 transform）已算好，
+        // 这里之后也不重算快照，所以坐标不会被自己的位移污染。松手时清掉。
+        drag.header.style.transform = `translateY(${e.clientY - drag.startY}px)`;
         // 靠近视口上下边缘时滚一点，长列表也能拖到底；块坐标是文档坐标，滚动后依然有效
         if (e.clientY < 48) window.scrollBy(0, -12);
         else if (e.clientY > window.innerHeight - 48) window.scrollBy(0, 12);
@@ -614,6 +723,7 @@ export function initList({ state, autosave }) {
         try { drag.grip.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
         if (!drag.dragging) return; // 没拖动 = 单击拖柄，什么都不做（折叠只认箭头）
         drag.header.classList.remove('applecore-group-header-dragging');
+        drag.header.style.transform = ''; // 清掉跟随指针的视觉位移，再搬节点
         $list()?.classList.remove('applecore-group-dragging');
         clearDropIndicator(drag);
         const target = drag.target;
@@ -675,6 +785,7 @@ export function initList({ state, autosave }) {
         document.removeEventListener('change', onListChange, true);
         document.removeEventListener('mousedown', onListMouseDown, true);
         document.removeEventListener('pointermove', onGripPointerMove);
+        document.removeEventListener('pointermove', onItemDragPointerMove);
         document.removeEventListener('pointerup', onGripPointerUp);
         document.removeEventListener('pointercancel', onGripPointerUp);
         if (gripListEl) {
@@ -692,6 +803,7 @@ export function initList({ state, autosave }) {
         if (groupDrag) {
             clearDropIndicator(groupDrag);
             groupDrag.header.classList.remove('applecore-group-header-dragging');
+            groupDrag.header.style.transform = '';
             $list()?.classList.remove('applecore-group-dragging');
             groupDrag = null;
         }

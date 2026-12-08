@@ -2,7 +2,9 @@
 //
 // 存储位置（首选）：当前预设自身的 extensions 字段，随预设导出/导入/重命名走：
 //   oai_settings.extensions.applecore.presetPromptGroups
-//   = { groups: [{id, name, order, collapsed, enabled}], prompts: { promptId: {groupId, ownEnabled?} } }
+//   = { groups: [{id, name, order, collapsed, enabled, beforeKey}], prompts: { promptId: {groupId, ownEnabled?} } }
+// beforeKey 是空分组的位置锚点（'p:<promptId>' / 'g:<groupId>' / null=末尾）：空组没有成员
+// 可锚定，列表被原生重建后只能靠它复位；非空组靠第一个成员锚定，不用它。
 // 拿不到预设设置对象时降级：存 extension_settings.AppleCore.presetGroupsFallback[预设名]，并打一条警告。
 // 迁移：我们自己的位置为空、但柏宝箱的位置（extensions.baibaiToolkit.presetPromptGroups）有数据时，采纳一次。
 //
@@ -103,6 +105,7 @@ export class GroupState {
                 order: Number.isFinite(Number(g.order)) ? Number(g.order) : i,
                 collapsed: !!g.collapsed,
                 enabled: g.enabled !== false,
+                beforeKey: typeof g.beforeKey === 'string' ? g.beforeKey : null, // 柏宝箱迁移来的组没有这个字段，默认末尾
             }))
             .sort((a, b) => a.order - b.order)
             .map((g, i) => ({ ...g, order: i }));
@@ -137,6 +140,7 @@ export class GroupState {
             order: this.groups.length,
             collapsed: false,
             enabled: true,
+            beforeKey: null, // 新组先落列表末尾；被拖动/结算后由 recomputeFromSegments 刷新锚点
         };
         this.groups.push(group);
         if (withPromptId) this.prompts[withPromptId] = { groupId: group.id };
@@ -189,6 +193,23 @@ export class GroupState {
         const headerOrder = segments.filter(s => s.type === 'header').map(s => s.groupId);
         this.groups.sort((a, b) => headerOrder.indexOf(a.id) - headerOrder.indexOf(b.id))
             .forEach((g, i) => { g.order = i; });
+        // 空组的位置锚点按当前位置刷新：记下它后面紧跟的 segment（条目→'p:id'，分组头→'g:id'，
+        // 后面什么都没有→null=末尾）。列表被原生重建、分组头不在 DOM 里时，decorate 靠这个复位；
+        // 不刷新的话空组永远只记得「末尾」，拖到哪都会被下一次重装饰弹回去。
+        // 非空组靠成员锚定，顺手清掉免得过期锚点误导。
+        const memberCount = new Map();
+        for (const meta of Object.values(this.prompts)) {
+            if (meta.groupId) memberCount.set(meta.groupId, (memberCount.get(meta.groupId) ?? 0) + 1);
+        }
+        segments.forEach((seg, i) => {
+            if (seg.type !== 'header') return;
+            const group = this.groupById(seg.groupId);
+            if (!group) return;
+            if (memberCount.get(seg.groupId)) { group.beforeKey = null; return; }
+            const next = segments[i + 1];
+            group.beforeKey = !next ? null
+                : next.type === 'prompt' ? `p:${next.promptId}` : `g:${next.groupId}`;
+        });
         this.save();
     }
 
