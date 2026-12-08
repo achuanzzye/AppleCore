@@ -618,3 +618,43 @@
 #applecore_regex_group_menu .applecore-menu-item:hover {
     background: color-mix(in srgb, var(--SmartThemeQuoteColor) 20%, transparent);
 }
+
+/* ---------- 代码编辑器：全屏浮层 ---------- */
+.applecore-cm-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 4000;
+    display: flex;
+    flex-direction: column;
+    background: var(--SmartThemeBlurTintColor, rgba(20, 20, 20, 0.97));
+    color: var(--SmartThemeBodyColor);
+}
+.applecore-cm-fullscreen-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 8px;
+    font-size: 1em;
+    font-weight: 600;
+}
+.applecore-cm-fullscreen-close {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font-size: 16px;
+    cursor: pointer;
+}
+.applecore-cm-fullscreen-close:hover {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.applecore-cm-fullscreen-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    padding: 0 10px calc(10px + env(safe-area-inset-bottom, 0px));
+}

@@ -17,8 +17,10 @@
 // }
 import presetGroups from './preset-groups.js';
 import regexGroups from './regex-groups.js';
+import codeEditor from './code-editor.js';
 
 export const MODULES = [
     presetGroups,
     regexGroups,
+    codeEditor,
 ];
