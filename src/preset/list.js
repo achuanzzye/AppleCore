@@ -153,7 +153,7 @@ export function initList({ state, autosave }) {
         li.innerHTML = `
             <span class="applecore-group-grip fa-solid fa-grip-vertical" title="拖动整组"></span>
             <span class="applecore-group-chevron fa-solid ${group.collapsed ? 'fa-chevron-right' : 'fa-chevron-down'}"></span>
-            <span class="applecore-group-name" title="点击重命名">${escapeHtml(group.name)}</span>
+            <span class="applecore-group-name" title="点击折叠/展开">${escapeHtml(group.name)}</span>
             <span class="applecore-group-count">${count}</span>
             <span class="applecore-group-actions">
                 <span class="applecore-group-toggle" title="整组开关"><i class="fa-solid ${group.enabled ? 'fa-toggle-on' : 'fa-toggle-off'}"></i></span>
@@ -333,6 +333,7 @@ export function initList({ state, autosave }) {
             // 没有原生 sortable 时显示上下移按钮兜底（CSS 控制显隐）
             const hasSortable = !!window.jQuery?.(list).data('ui-sortable');
             list.classList.toggle('applecore-no-sortable', !hasSortable);
+            list.classList.add('applecore-groups-on'); // 作用域标记：条目词符计数隐藏等模块样式只在启用时生效（见 style.css）
             if (hasSortable) excludeHeadersFromSortable(list);
             ensureGripCapture();
         } finally {
@@ -467,10 +468,12 @@ export function initList({ state, autosave }) {
         if (e.target.closest('.applecore-group-toggle')) {
             state.setGroupEnabled(group.id, !group.enabled, getPromptOrder());
             afterMutation();
-        } else if (e.target.closest('.applecore-group-chevron')) {
+        } else if (e.target.closest('.applecore-group-chevron') || e.target.closest('.applecore-group-name')) {
+            // 点名字 = 折叠/展开（和箭头一样）：名字是最宽的点按区，只用来改名太容易
+            // 误触；改名有专门的铅笔图标，不缺入口。用户拍板。
             state.setCollapsed(group.id, !group.collapsed);
             afterSilentChange(); // 展开/折叠是看一眼的动作，不触发自动保存（见 afterSilentChange）
-        } else if (e.target.closest('.applecore-group-name') || e.target.closest('.applecore-group-rename')) {
+        } else if (e.target.closest('.applecore-group-rename')) {
             startInlineEdit(header);
         } else if (e.target.closest('.applecore-group-delete')) {
             handleDeleteClick(header, group);
@@ -828,6 +831,7 @@ export function initList({ state, autosave }) {
         closeMenu();
         document.querySelector('.applecore-group-new')?.remove();
         const list = $list();
+        list?.classList.remove('applecore-groups-on');
         list?.querySelectorAll(`.${HEADER_CLASS}`).forEach(el => el.remove());
         list?.querySelectorAll('li[data-pm-identifier]').forEach(li => {
             li.classList.remove('applecore-group-member', 'applecore-member-collapsed', 'applecore-member-group-off', 'applecore-decorated');

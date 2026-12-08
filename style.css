@@ -208,14 +208,21 @@
 #completion_prompt_manager_list .applecore-member-group-off {
     opacity: 0.55;
 }
-/* 条目上的分组按钮：原生操作簇（分离/编辑/开关）已经很挤，我们这个要尽量
-   不抢地盘——字号略小、透明度压低、内边距收紧，只留一个够点按的热区 */
+/* 条目上的分组按钮：右侧操作簇（分离/编辑/开关 + 我们这个 + 词符计数）原本
+   挤成一团、极易误触。解法是把没什么用又经常加载不出来的词符计数藏掉
+   （见下一条），腾出位置后这个按钮恢复到接近原生的大小 */
 #completion_prompt_manager_list .applecore-group-btn {
     cursor: pointer;
-    padding: 3px 2px;
+    padding: 4px 3px;
     margin-left: 4px;
-    font-size: calc(var(--mainFontSize) * 0.85);
-    opacity: 0.55;
+    font-size: calc(var(--mainFontSize) * 0.95);
+    opacity: 0.7;
+}
+/* 条目右侧的词符计数：经常是加载不出来的「-」，占着一列地方把所有图标挤小。
+   用户拍板藏掉——只藏条目行里的（列表上方的总词符数不动），且只在分组模块
+   启用（列表带 .applecore-groups-on）时生效；计数本身是纯展示，藏了不影响发送 */
+#completion_prompt_manager_list.applecore-groups-on .prompt_manager_prompt_tokens {
+    display: none !important;
 }
 #completion_prompt_manager_list .applecore-group-btn:hover {
     opacity: 1;
