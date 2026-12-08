@@ -147,7 +147,9 @@ export function initList({ state, autosave }) {
             + (keepArm ? ' applecore-group-delete-arm' : '')
             + (keepDragging ? ' applecore-group-header-dragging' : '');
         li.dataset.groupId = group.id;
-        // 一整行：[拖柄][折叠箭头][名字][条数][动作簇：整组开关/重命名/删除]
+        // 一整行：[拖柄][折叠箭头][名字][条数][动作簇：重命名/整组开关/删除]
+        // 动作顺序是特意和条目行对齐的：从右数第 1 格都是「行尾动作」（删除/分组），
+        // 第 2 格都是开关，第 3 格都是铅笔——两类行并排时图标成列（见 style.css 的 34px 方格）。
         // 整组开关用图标（和酒馆助手的脚本分组一致），不用 checkbox——主题的卡片样式会把它挤变形。
         // 整组排序只靠拖柄拖拽：上下移箭头原本是拖拽之外的保底，拖拽修好后用户拍板去掉，头更清爽。
         li.innerHTML = `
@@ -156,8 +158,8 @@ export function initList({ state, autosave }) {
             <span class="applecore-group-name" title="点击折叠/展开">${escapeHtml(group.name)}</span>
             <span class="applecore-group-count">${count}</span>
             <span class="applecore-group-actions">
-                <span class="applecore-group-toggle" title="整组开关"><i class="fa-solid ${group.enabled ? 'fa-toggle-on' : 'fa-toggle-off'}"></i></span>
                 <span class="applecore-group-rename" title="重命名"><i class="fa-solid fa-pen"></i></span>
+                <span class="applecore-group-toggle" title="整组开关"><i class="fa-solid ${group.enabled ? 'fa-toggle-on' : 'fa-toggle-off'}"></i></span>
                 <span class="applecore-group-delete" title="${keepArm ? '再点一次删除分组' : '删除分组（条目保留）'}"><i class="fa-solid ${keepArm ? 'fa-check' : 'fa-trash-can'}"></i></span>
             </span>`;
         return li;

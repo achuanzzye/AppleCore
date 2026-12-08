@@ -157,7 +157,7 @@
     align-items: center;
     gap: 2px;
 }
-/* 分组头动作簇（整组开关/重命名/删除）：统一的点按热区 */
+/* 分组头动作簇（重命名/整组开关/删除）：统一的点按热区，格宽和条目行一致（见上方 controls 规则） */
 #completion_prompt_manager_list .applecore-group-actions > span {
     display: inline-flex;
     align-items: center;
@@ -230,7 +230,7 @@
     align-items: center;
     gap: 2px;
 }
-#completion_prompt_manager_list.applecore-groups-on .prompt_manager_prompt_controls > span {
+#completion_prompt_manager_list.applecore-groups-on .prompt_manager_prompt_controls > * {
     display: inline-flex !important;
     align-items: center;
     justify-content: center;
@@ -253,7 +253,7 @@
    （词符）归零，数字连同它那一列一起消失 */
 #completion_prompt_manager_list.applecore-groups-on li.completion_prompt_manager_prompt {
     grid-template-columns: 2.4em minmax(0, 1fr) auto 0px !important;
-    padding-right: 6px !important;
+    padding-right: 8px !important; /* 和分组头的右内边距一致，两类行的右列才能对齐 */
 }
 
 /* 预设分组：整个条目列表的折叠（表头行右边的折叠钮）——只剩表头一行，
@@ -275,6 +275,20 @@
 #completion_prompt_manager_list.applecore-groups-on .completion_prompt_manager_list_head {
     display: flex !important;
     align-items: center;
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+}
+/* 表头和第一行之间还隔着一条分隔线 <li>：主题给它（和里面的 <hr>）留的
+   上下边距会把间距撑大，一并收掉，第一行紧贴表头 */
+#completion_prompt_manager_list.applecore-groups-on .completion_prompt_manager_list_separator {
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+}
+#completion_prompt_manager_list.applecore-groups-on .completion_prompt_manager_list_separator hr {
+    margin: 2px 0 !important;
 }
 /* 折叠钮挂在表头行最右边（那一行本来就空着）：平时只一个箭头，
    折叠后旁边多出分组计数，把空位利用起来 */
