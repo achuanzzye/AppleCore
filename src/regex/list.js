@@ -138,6 +138,11 @@ export function initRegexLists({ adapters }) {
     function fillHeader(el, group, count) {
         const keepArm = el.classList.contains('applecore-group-delete-arm');
         const keepDragging = el.classList.contains('applecore-group-header-dragging');
+        // 内容没变就别重写 innerHTML：整表重装饰时每个头都重写一遍会白白增加
+        // 一帧的布局/重绘开销（展开分组那一瞬间的画面撕裂就和这种同帧大改动有关）。
+        const sig = [group.name, count, group.enabled, group.collapsed, keepArm, keepDragging].join('|');
+        if (el.dataset.sig === sig && el.querySelector('.applecore-group-name')) return el;
+        el.dataset.sig = sig;
         el.className = HEADER_CLASS + (group.enabled ? '' : ' applecore-group-off')
             + (keepArm ? ' applecore-group-delete-arm' : '')
             + (keepDragging ? ' applecore-group-header-dragging' : '');
@@ -195,6 +200,28 @@ export function initRegexLists({ adapters }) {
         input.addEventListener('blur', () => finish(true));
         for (const type of ['click', 'pointerdown', 'mousedown']) {
             input.addEventListener(type, ev => ev.stopPropagation());
+        }
+    }
+
+    /**
+     * 折叠/展开只做定点 DOM 更新（箭头图标 + 本段成员的隐藏类），不跑整表 decorate：
+     * 展开的一瞬间会有多行同时出现、页面高度跳变，同一帧里再叠加整表重装饰的
+     * innerHTML 重写和行重排，iOS 的重绘容易撕出一帧花屏（用户录屏实测）。
+     * 状态本身仍由 state.setCollapsed 落盘，这里只负责把画面改到位。
+     */
+    function applyCollapseDom(header, group) {
+        const chevron = header.querySelector('.applecore-group-chevron');
+        if (chevron) {
+            chevron.classList.toggle('fa-chevron-right', group.collapsed);
+            chevron.classList.toggle('fa-chevron-down', !group.collapsed);
+        }
+        header.dataset.sig = ''; // 强制下一次 decorate 正常刷新这个头（签名缓存）
+        let el = header.nextElementSibling;
+        while (el && !el.classList.contains(HEADER_CLASS)) {
+            if (el.classList.contains('regex-script-label')) {
+                el.classList.toggle('applecore-member-collapsed', group.collapsed);
+            }
+            el = el.nextElementSibling;
         }
     }
 
@@ -490,7 +517,7 @@ export function initRegexLists({ adapters }) {
             afterMutation(scope);
         } else if (e.target.closest('.applecore-group-chevron') || e.target.closest('.applecore-group-name')) {
             scope.state.setCollapsed(group.id, !group.collapsed);
-            afterSilentChange(scope);
+            applyCollapseDom(header, scope.state.groupById(group.id)); // 定点更新，不整表重装饰（见该函数注释）
         } else if (e.target.closest('.applecore-group-rename')) {
             startInlineEdit(scope, header);
         } else if (e.target.closest('.applecore-group-delete')) {

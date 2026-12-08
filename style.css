@@ -534,7 +534,10 @@
     opacity: 0.25;
 }
 
-/* 正则分组：新建分组按钮挂在各分区分标题行末尾 */
+/* 正则分组：新建分组按钮挂在各分区分标题行末尾。
+   同行邻居是正则的总开关（裸的大号 toggle 图标），所以这个按钮不套 menu_button
+   的盒子样式（主题会给它加背景+边框，和旁边的裸图标并排很违和，用户实测指出）：
+   重置成一个和总开关同尺寸同分量的裸图标格，三行统一。 */
 .applecore-regex-block-head {
     display: flex !important;
     align-items: center;
@@ -542,6 +545,23 @@
 .applecore-regex-block-head .applecore-group-new {
     margin-left: auto;
     flex: none;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    font-size: calc(var(--mainFontSize) * 1.2) !important;
+    color: var(--SmartThemeBodyColor);
+    opacity: 0.85;
+    cursor: pointer;
+}
+.applecore-regex-block-head .applecore-group-new:hover {
+    opacity: 1;
 }
 
 /* 正则分组：条目菜单（与预设分组菜单同款，独立 id 避免两个模块同时开着时串扰） */
