@@ -98,6 +98,12 @@ export function initFloorManager({ isEnabled }) {
         for (const type of ['touchstart', 'touchend', 'pointerdown', 'mousedown', 'click']) {
             win.addEventListener(type, (event) => event.stopPropagation());
         }
+        // 点窗口外的遮罩空白处关闭（编辑中不响应，先走编辑页的返回）
+        win.addEventListener('click', (event) => {
+            if (event.target === win && !destroyEditor) closeWindow();
+        });
+        // 悬浮窗：面板浮在遮罩上，不占满整页；顶部留高躲开被主题改过的顶栏
+        const panel = el('div', 'acf-panel');
 
         const head = el('div', 'acf-head');
         const title = el('div', 'acf-title', '楼层管理器');
@@ -165,7 +171,8 @@ export function initFloorManager({ isEnabled }) {
         listView.append(tools, filters, rowsBox, pager);
         editorView = el('div', 'acf-editor-view');
         editorView.hidden = true;
-        win.append(head, listView, editorView);
+        panel.append(head, listView, editorView);
+        win.append(panel);
         document.body.append(win);
     }
 
@@ -289,7 +296,7 @@ export function initFloorManager({ isEnabled }) {
             event.stopPropagation();
             openEditor(index);
         });
-        const hideBtn = iconBtn(message.is_system ? 'fa-solid fa-eye' : 'fa-solid fa-eye-slash', message.is_system ? '显示这一层' : '隐藏这一层', async (event) => {
+        const hideBtn = iconBtn(message.is_system ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye', message.is_system ? '显示这一层' : '隐藏这一层', async (event) => {
             event.stopPropagation();
             if (isGenerating()) { toast('warning', '正在生成中，等生成结束再操作'); return; }
             if (await setFloorHidden(index, !message.is_system)) {

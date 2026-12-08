@@ -660,16 +660,31 @@
 }
 
 /* ---------- 楼层管理器 ---------- */
+/* 悬浮窗：根层只是遮罩，面板浮在中间不占满整页；顶部留高躲开被主题改过的顶栏 */
 .applecore-floor-window {
     position: fixed;
     inset: 0;
     z-index: 3000;
     display: flex;
+    background: rgba(0, 0, 0, 0.35);
+    padding: max(60px, 9dvh) 10px max(14px, 3dvh);
+    box-sizing: border-box;
+}
+.acf-panel {
+    flex: 1;
+    min-height: 0;
+    max-width: 880px;
+    margin: 0 auto;
+    display: flex;
     flex-direction: column;
     background: var(--SmartThemeBlurTintColor, rgba(20, 20, 20, 0.97));
     color: var(--SmartThemeBodyColor);
-    padding: calc(8px + env(safe-area-inset-top, 0px)) 10px calc(8px + env(safe-area-inset-bottom, 0px));
+    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+    border-radius: 16px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
     box-sizing: border-box;
+    overflow: hidden;
 }
 .applecore-floor-window[hidden],
 .acf-list-view[hidden],
@@ -899,27 +914,6 @@
     background: #b3261e;
     border-color: transparent;
     color: #fff;
-}
-.acf-replace {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-}
-.acf-replace-find {
-    flex: 2 1 150px;
-    min-width: 0;
-}
-.acf-replace-with {
-    flex: 2 1 130px;
-    min-width: 0;
-}
-.acf-replace-regex {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 0.9em;
-    cursor: pointer;
 }
 .acf-textarea {
     flex: 1;

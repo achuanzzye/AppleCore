@@ -1,27 +1,8 @@
-// 楼层管理器：整层编辑页。顶部查找替换工具区 + 正文编辑器（AppleCore 的
-// CodeMirror，宏高亮；加载失败时退回原生 textarea 照常可用）。
-// 查找替换只改草稿，点「保存」才走 st.js 的保存协议落盘。
+// 楼层管理器：整层编辑页。正文编辑器是 AppleCore 的 CodeMirror（宏高亮；
+// 加载失败时退回原生 textarea 照常可用）。查找替换用编辑器工具条自带的
+// 查找替换面板，不另设替换条。点「保存」才走 st.js 的保存协议落盘。
 import { mountEditor } from '../editor/mount.js';
 import { getChat, getChatId, isGenerating, saveFloorText, toast } from './st.js';
-
-/** 柏宝砚同款替换引擎：非正则 split/join 计数；正则支持 /pattern/flags 字面量与 $1 捕获组 */
-export function applyReplace(text, find, replacement, isRegex) {
-    if (!find) throw new Error('查找内容不能为空');
-    if (!isRegex) {
-        const parts = text.split(find);
-        return { text: parts.join(replacement), count: parts.length - 1 };
-    }
-    let pattern = find;
-    let flags = 'g';
-    const literal = /^\/(.*)\/([a-z]*)$/s.exec(find);
-    if (literal) {
-        pattern = literal[1];
-        flags = literal[2].includes('g') ? literal[2] : `${literal[2]}g`;
-    }
-    const re = new RegExp(pattern, flags);
-    const count = (text.match(re) || []).length;
-    return { text: text.replace(re, replacement), count };
-}
 
 function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -61,26 +42,11 @@ export function openFloorEditor(container, { index, onExit }) {
     saveBtn.type = 'button';
     head.append(backBtn, title, saveBtn);
 
-    const replaceBar = el('div', 'acf-replace');
-    const findInput = el('input', 'acf-replace-find');
-    findInput.type = 'text';
-    findInput.placeholder = '查找（正则支持 /pattern/gi）';
-    const replaceInput = el('input', 'acf-replace-with');
-    replaceInput.type = 'text';
-    replaceInput.placeholder = '替换为（留空即删除）';
-    const regexLabel = el('label', 'acf-replace-regex');
-    const regexBox = el('input');
-    regexBox.type = 'checkbox';
-    regexLabel.append(regexBox, document.createTextNode('正则'));
-    const replaceBtn = el('button', 'acf-btn acf-replace-go', '替换');
-    replaceBtn.type = 'button';
-    replaceBar.append(findInput, replaceInput, regexLabel, replaceBtn);
-
     const textarea = el('textarea', 'acf-textarea');
     textarea.value = original;
     textarea.placeholder = '这一层的内容…';
 
-    container.append(head, replaceBar, textarea);
+    container.append(head, textarea);
 
     const getDraft = () => handle?.getValue() ?? textarea.value;
     const isDirty = () => getDraft() !== original;
@@ -92,27 +58,6 @@ export function openFloorEditor(container, { index, onExit }) {
         }
         handle = mounted;
     }).catch(() => { /* CM 加载失败：原生 textarea 照常可用 */ });
-
-    replaceBtn.addEventListener('click', () => {
-        let result;
-        try {
-            result = applyReplace(getDraft(), findInput.value, replaceInput.value, regexBox.checked);
-        } catch (error) {
-            toast('error', String(error?.message ?? error));
-            return;
-        }
-        if (result.count === 0) {
-            toast('info', '当前楼层没有匹配内容');
-            return;
-        }
-        if (result.text === getDraft()) {
-            toast('info', '替换后内容没有变化');
-            return;
-        }
-        textarea.value = result.text;
-        handle?.syncFromSource();
-        toast('success', `已替换 ${result.count} 处（未保存）`);
-    });
 
     saveBtn.addEventListener('click', async () => {
         if (isGenerating()) {
