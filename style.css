@@ -91,6 +91,7 @@
     gap: 6px;
     min-height: 36px;
     padding: 4px 8px;
+    padding-right: 8px !important; /* 右边缘基准和条目行（同为 8px !important）对齐，两类行的右列才对得齐 */
     margin-top: 6px;
     border: 1px solid var(--SmartThemeBorderColor);
     border-left: 3px solid var(--SmartThemeQuoteColor);
@@ -218,25 +219,55 @@
    （见下一条），腾出位置后这个按钮恢复到接近原生的大小 */
 #completion_prompt_manager_list .applecore-group-btn {
     cursor: pointer;
-    padding: 0;
+    padding: 0 !important;
+    margin: 0 !important;
     font-size: calc(var(--mainFontSize) * 0.95);
     opacity: 0.7;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    flex: none !important;
+    box-sizing: border-box !important;
 }
 /* 条目操作簇（分离/编辑/开关/分组）：每个图标钉成和分组头动作同宽的 34px
    方格、居中——这样条目行和分组头行的图标共用同一套节拍，从右往左一列列
    对得齐；缺了某个图标（如没有分离键的条目）也只是空一格，不会串位 */
 #completion_prompt_manager_list.applecore-groups-on .prompt_manager_prompt_controls {
     display: inline-flex !important;
-    align-items: center;
-    gap: 2px;
+    align-items: center !important;
+    gap: 2px !important;
 }
+/* 之前这条没带 !important 的 width/height 在 TT 里被主题压掉了（实测条目图标
+   节拍仍是原生的 ~23px，分组头却是 36px）——全部加重锤，并另起一条直接点名
+   三个原生动作类的规则双保险。两条都把图标钉成 34px 方格，与分组头同节拍 */
 #completion_prompt_manager_list.applecore-groups-on .prompt_manager_prompt_controls > * {
     display: inline-flex !important;
-    align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    flex: none;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    flex: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+}
+#completion_prompt_manager_list.applecore-groups-on .prompt-manager-detach-action,
+#completion_prompt_manager_list.applecore-groups-on .prompt-manager-edit-action,
+#completion_prompt_manager_list.applecore-groups-on .prompt-manager-toggle-action {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    flex: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
 }
 /* 条目右侧的词符计数：经常是加载不出来的「-」，占着一列地方把所有图标挤小。
    用户拍板藏掉——只藏条目行里的（列表上方的总词符数不动），且只在分组模块
