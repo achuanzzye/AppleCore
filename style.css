@@ -69,13 +69,10 @@
     margin: 4px 0;
 }
 
-/* 预设分组：工具条 */
-#applecore_group_toolbar {
-    display: flex;
-    margin: 4px 0;
-}
-#applecore_group_toolbar .applecore-group-new {
-    min-height: 32px;
+/* 预设分组：新建分组按钮——只一个图标，挂在酒馆原生 prompt 操作行末尾，
+   和邻居们同为 menu_button + fa-fw，外观由主题统一，这里只补手型光标 */
+.completion_prompt_manager_footer .applecore-group-new {
+    cursor: pointer;
 }
 
 /* 预设分组：分组头行（插在原生条目列表里的 <li>）。
@@ -155,7 +152,7 @@
     align-items: center;
     gap: 2px;
 }
-/* 整组上下移箭头常驻：拖柄拖拽之外再留一条保底路 */
+/* 分组头动作簇（整组开关/重命名/删除）：统一的点按热区 */
 #completion_prompt_manager_list .applecore-group-actions > span {
     display: inline-flex;
     align-items: center;
@@ -211,10 +208,14 @@
 #completion_prompt_manager_list .applecore-member-group-off {
     opacity: 0.55;
 }
+/* 条目上的分组按钮：原生操作簇（分离/编辑/开关）已经很挤，我们这个要尽量
+   不抢地盘——字号略小、透明度压低、内边距收紧，只留一个够点按的热区 */
 #completion_prompt_manager_list .applecore-group-btn {
     cursor: pointer;
-    padding: 6px;
-    opacity: 0.8;
+    padding: 3px 2px;
+    margin-left: 4px;
+    font-size: calc(var(--mainFontSize) * 0.85);
+    opacity: 0.55;
 }
 #completion_prompt_manager_list .applecore-group-btn:hover {
     opacity: 1;

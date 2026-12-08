@@ -21,7 +21,6 @@
 import { getPresetChangedEventName, getPromptOrder, getPresetName, onStEvent, savePromptOrder } from './st.js';
 
 const LIST_ID = 'completion_prompt_manager_list';
-const TOOLBAR_ID = 'applecore_group_toolbar';
 const MENU_ID = 'applecore_group_menu';
 const HEADER_CLASS = 'applecore-group-header';
 
@@ -148,16 +147,15 @@ export function initList({ state, autosave }) {
             + (keepArm ? ' applecore-group-delete-arm' : '')
             + (keepDragging ? ' applecore-group-header-dragging' : '');
         li.dataset.groupId = group.id;
-        // 一整行：[拖柄][折叠箭头][名字][条数][动作簇：上移/下移/整组开关/重命名/删除]
+        // 一整行：[拖柄][折叠箭头][名字][条数][动作簇：整组开关/重命名/删除]
         // 整组开关用图标（和酒馆助手的脚本分组一致），不用 checkbox——主题的卡片样式会把它挤变形。
+        // 整组排序只靠拖柄拖拽：上下移箭头原本是拖拽之外的保底，拖拽修好后用户拍板去掉，头更清爽。
         li.innerHTML = `
             <span class="applecore-group-grip fa-solid fa-grip-vertical" title="拖动整组"></span>
             <span class="applecore-group-chevron fa-solid ${group.collapsed ? 'fa-chevron-right' : 'fa-chevron-down'}"></span>
             <span class="applecore-group-name" title="点击重命名">${escapeHtml(group.name)}</span>
             <span class="applecore-group-count">${count}</span>
             <span class="applecore-group-actions">
-                <span class="applecore-group-move" data-dir="-1" title="整组上移"><i class="fa-solid fa-arrow-up"></i></span>
-                <span class="applecore-group-move" data-dir="1" title="整组下移"><i class="fa-solid fa-arrow-down"></i></span>
                 <span class="applecore-group-toggle" title="整组开关"><i class="fa-solid ${group.enabled ? 'fa-toggle-on' : 'fa-toggle-off'}"></i></span>
                 <span class="applecore-group-rename" title="重命名"><i class="fa-solid fa-pen"></i></span>
                 <span class="applecore-group-delete" title="${keepArm ? '再点一次删除分组' : '删除分组（条目保留）'}"><i class="fa-solid ${keepArm ? 'fa-check' : 'fa-trash-can'}"></i></span>
@@ -245,14 +243,20 @@ export function initList({ state, autosave }) {
         header.dataset.deleteArmTimer = String(setTimeout(() => disarmDelete(header), 2500));
     }
 
-    function ensureToolbar(list) {
-        let bar = document.getElementById(TOOLBAR_ID);
-        if (!bar) {
-            bar = document.createElement('div');
-            bar.id = TOOLBAR_ID;
-            bar.innerHTML = `<button type="button" class="menu_button applecore-group-new"><i class="fa-solid fa-folder-plus"></i> 新建分组</button>`;
-            list.parentElement?.insertBefore(bar, list);
-        }
+    /**
+     * 「新建分组」只做一个图标，挂在酒馆原生 prompt 操作行（.completion_prompt_manager_footer，
+     * 就是插入/删除/导入/导出/重置/新建 prompt 那一排）的末尾——单独占一行太难看，
+     * 用户拍板改成这样。footer 和列表同属 PromptManager 渲染，切预设重渲染后会被
+     * 一起重建，所以每次 decorate 都要检查补挂；footer 还没渲染出来就跳过，
+     * observer 等它出现后会再触发。
+     */
+    function ensureNewGroupButton() {
+        const footer = document.querySelector('.completion_prompt_manager_footer');
+        if (!footer || footer.querySelector('.applecore-group-new')) return;
+        const btn = document.createElement('a');
+        btn.className = 'menu_button fa-solid fa-fw fa-folder-plus applecore-group-new';
+        btn.title = '新建分组';
+        footer.append(btn);
     }
 
     function decorate() {
@@ -275,7 +279,7 @@ export function initList({ state, autosave }) {
                 if (state.groupById(el.dataset.groupId)) headerEls.set(el.dataset.groupId, el);
                 else el.remove();
             });
-            ensureToolbar(list);
+            ensureNewGroupButton();
 
             const items = new Map([...list.querySelectorAll('li[data-pm-identifier]')].map(li => [li.dataset.pmIdentifier, li]));
 
@@ -470,29 +474,7 @@ export function initList({ state, autosave }) {
             startInlineEdit(header);
         } else if (e.target.closest('.applecore-group-delete')) {
             handleDeleteClick(header, group);
-        } else if (e.target.closest('.applecore-group-move')) {
-            moveGroupSegment(group.id, Number(e.target.closest('.applecore-group-move').dataset.dir));
         }
-    }
-
-    function moveGroupSegment(groupId, dir) {
-        const list = $list();
-        if (!list) return;
-        const segments = readSegments(list);
-        const blocks = [];
-        for (const seg of segments) {
-            if (seg.type === 'header') blocks.push({ header: seg, items: [] });
-            else if (blocks.length && blocks[blocks.length - 1].header) blocks[blocks.length - 1].items.push(seg);
-            else blocks.push({ header: null, items: [seg] });
-        }
-        const idx = blocks.findIndex(b => b.header?.groupId === groupId);
-        const swap = idx + dir;
-        if (idx < 0 || swap < 0 || swap >= blocks.length) return;
-        const nodes = b => [...(b.header ? [b.header.el] : []), ...b.items.map(s => s.el)];
-        const mine = nodes(blocks[idx]);
-        const other = nodes(blocks[swap]);
-        if (dir < 0) other[0].before(...mine); else other[other.length - 1].after(...mine);
-        afterPositionChange();
     }
 
     function onListChange(e) {
@@ -778,7 +760,8 @@ export function initList({ state, autosave }) {
     const needsDecorate = () => {
         const list = $list();
         if (!list || destroyed) return false;
-        if (!document.getElementById(TOOLBAR_ID)) return true;
+        const footer = document.querySelector('.completion_prompt_manager_footer');
+        if (footer && !footer.querySelector('.applecore-group-new')) return true; // 原生操作行已渲染但我们的新建按钮还没挂上
         if (state.groups.length && !list.querySelector(`.${HEADER_CLASS}`)) return true;
         // 原生重渲染出来的新条目没有装饰标记——见到就说明该重新装饰了
         return !!list.querySelector('li[data-pm-identifier]:not(.applecore-decorated)');
@@ -843,7 +826,7 @@ export function initList({ state, autosave }) {
         }
         window.jQuery?.(document).off('.applecore');
         closeMenu();
-        document.getElementById(TOOLBAR_ID)?.remove();
+        document.querySelector('.applecore-group-new')?.remove();
         const list = $list();
         list?.querySelectorAll(`.${HEADER_CLASS}`).forEach(el => el.remove());
         list?.querySelectorAll('li[data-pm-identifier]').forEach(li => {
