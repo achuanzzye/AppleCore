@@ -1,0 +1,180 @@
+// 编辑器挂载点：决定哪些 textarea 在什么时候升级为编辑器、怎么同步。
+// 三种生命周期：
+//   常驻（描述/人设/自定义 CSS）——聚焦时挂载、之后常驻；酒馆从外部改值
+//     （切角色等）靠定时对账 syncFromSource 拉齐；失焦补发 change（原生框行为）。
+//   动态（世界书内容/预设弹窗/正则弹窗）——DOM 观察 + 点击扫描发现新框，
+//     只挂「可见」的（隐藏时高度为 0，挂了也是坏的）；元素被移除就销毁。
+//   聚焦（快速回复）——照 TT：聚焦挂载，失焦写回并销毁。
+// 每个挂载点带 key，对应面板里的分项开关，关掉的分项不挂、已挂的会被摘掉。
+import { mountEditor, getHandle, allHandles, openEditorFullscreen } from './mount.js';
+
+const JSON_FORMAT = {
+    label: '格式化 JSON',
+    run(text) {
+        try {
+            return JSON.stringify(JSON.parse(text), null, 4);
+        } catch {
+            return text;
+        }
+    },
+};
+
+const PERSISTENT = [
+    { selector: '#description_textarea', key: 'description', language: 'macro', sync: 'input', inputDelay: 400 },
+    { selector: '#persona_description', key: 'persona', language: 'macro', sync: 'input', inputDelay: 400 },
+    { selector: '#customCSS', key: 'customCss', language: 'css', sync: 'input', inputDelay: 300 },
+];
+
+const DYNAMIC = [
+    { selector: '.world_entry_edit textarea[name="content"]', key: 'worldBook', language: 'macro', sync: 'input', inputDelay: 400 },
+    { selector: 'textarea[id$="prompt_manager_popup_entry_form_prompt"]', key: 'preset', language: 'macro', sync: 'silent' },
+    { selector: 'textarea[id$="prompt_manager_popup_entry_form_fields"]', key: 'preset', language: 'json', sync: 'input', inputDelay: 400, format: JSON_FORMAT },
+    { selector: '.regex_replace_string', key: 'regex', language: 'replace', sync: 'input', inputDelay: 250 },
+    { selector: '.regex_trim_strings', key: 'regex', language: 'macro', sync: 'input', inputDelay: 250 },
+];
+
+const FOCUS = [
+    { selector: '.qr--set-itemMessage', key: 'quickReply', language: 'macro', sync: 'input', inputDelay: 200 },
+];
+
+const ALL_KEYS = ['worldBook', 'preset', 'regex', 'quickReply', 'description', 'persona', 'customCss'];
+
+/**
+ * @param {{ siteEnabled: (key: string) => boolean }} options
+ * @returns {() => void} destroy
+ */
+export function initSites({ siteEnabled }) {
+    let destroyed = false;
+    /** 动态/常驻挂载的来源标记：source -> site 定义（用于分项关闭时摘除） */
+    const handleSites = new Map();
+
+    const visible = el => el.offsetParent !== null || el.offsetHeight > 0;
+
+    async function mount(source, site) {
+        if (destroyed || !siteEnabled(site.key) || getHandle(source)) return;
+        const handle = await mountEditor(source, site);
+        if (handle) handleSites.set(source, site);
+        if (destroyed && handle) { handle.destroy(); handleSites.delete(source); }
+    }
+
+    function scanDynamic() {
+        if (destroyed) return;
+        // 常驻三处也走扫描：抽屉一打开（点击/切换角色都会触发扫描）就挂上，
+        // 和 TT 的「界面建好即挂载」一致，不等用户点进框里。不可见时不挂
+        // （隐藏状态量到的高度是 0）。已挂的靠对账保持同步。
+        for (const site of PERSISTENT) {
+            if (!siteEnabled(site.key)) continue;
+            const el = document.querySelector(site.selector);
+            if (el instanceof HTMLTextAreaElement && !getHandle(el) && visible(el)) void mount(el, site);
+        }
+        for (const site of DYNAMIC) {
+            if (!siteEnabled(site.key)) continue;
+            document.querySelectorAll(site.selector).forEach(el => {
+                if (el instanceof HTMLTextAreaElement && !getHandle(el) && visible(el)) void mount(el, site);
+            });
+        }
+        // 清理：元素已不在 DOM 的动态挂载
+        for (const handle of allHandles()) {
+            if (!handle.source.isConnected) { handle.destroy(); handleSites.delete(handle.source); }
+        }
+        // 分项被关掉的，摘掉已挂的编辑器
+        for (const [source, site] of [...handleSites]) {
+            if (!siteEnabled(site.key)) { getHandle(source)?.destroy(); handleSites.delete(source); }
+        }
+    }
+
+    // ---- 观察：弹窗/世界书条目等 DOM 出现时扫描（防抖） ----
+    let scanTimer = 0;
+    const scheduleScan = () => { clearTimeout(scanTimer); scanTimer = setTimeout(scanDynamic, 200); };
+    const observer = new MutationObserver(scheduleScan);
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    // ---- 点击扫描：抽屉展开不产生 DOM 增删，靠点击后的扫描补挂（如世界书条目展开） ----
+    let clickTimer = 0;
+    function onClickCapture() {
+        clearTimeout(clickTimer);
+        clickTimer = setTimeout(scanDynamic, 350);
+    }
+    document.addEventListener('click', onClickCapture, true);
+
+    // ---- 聚焦挂载：常驻三处 + 快速回复；动态挂载点也兜底（扫描没赶上时，
+    // 用户点进框里也能立刻挂上，能被聚焦说明它此刻可见） ----
+    function onFocusIn(event) {
+        const target = event.target;
+        if (!(target instanceof HTMLTextAreaElement) || getHandle(target)) return;
+        for (const site of [...PERSISTENT, ...FOCUS, ...DYNAMIC]) {
+            if (target.matches(site.selector)) {
+                if (siteEnabled(site.key)) void mount(target, site);
+                return;
+            }
+        }
+    }
+    document.addEventListener('focusin', onFocusIn, true);
+
+    // ---- 失焦处理：快速回复写回销毁；常驻三处补发 change ----
+    // 焦点在同一编辑器内部移动（正文↔工具条↔查找面板）不算失焦。
+    function onFocusOut(event) {
+        const related = event.relatedTarget;
+        for (const handle of allHandles()) {
+            const fromThis = event.target instanceof Node
+                && (handle.wrapper === event.target || handle.wrapper.contains(event.target) || handle.source === event.target);
+            if (!fromThis) continue;
+            const toThis = related instanceof Node
+                && (handle.wrapper === related || handle.wrapper.contains(related));
+            if (toThis) continue;
+            const site = handleSites.get(handle.source)
+                ?? [...PERSISTENT, ...FOCUS].find(s => handle.source.matches(s.selector));
+            if (!site) continue;
+            if (FOCUS.some(s => s.key === site.key)) {
+                handle.flush({ input: true });
+                handle.destroy();
+                handleSites.delete(handle.source);
+            } else if (PERSISTENT.some(s => s.key === site.key)) {
+                handle.flush({ change: true });
+            }
+        }
+    }
+    document.addEventListener('focusout', onFocusOut, true);
+
+    // ---- 对账：常驻三处，酒馆外部改值时把编辑器拉齐（编辑中不动） ----
+    const reconcile = setInterval(() => {
+        if (destroyed) return;
+        for (const site of PERSISTENT) {
+            const el = document.querySelector(site.selector);
+            const handle = el && getHandle(el);
+            if (handle && !handle.hasFocus()) handle.syncFromSource();
+        }
+    }, 2000);
+
+    // ---- 酒馆原生「放大编辑」按钮：目标已升级为我们的编辑器时，打开我们的全屏 ----
+    function onMaximizeClick(event) {
+        const btn = event.target instanceof Element ? event.target.closest('.editor_maximize') : null;
+        const id = btn?.dataset?.for;
+        if (!id) return;
+        const source = document.getElementById(id);
+        if (source instanceof HTMLTextAreaElement && getHandle(source)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            openEditorFullscreen(source);
+        }
+    }
+    document.addEventListener('click', onMaximizeClick, true);
+
+    scanDynamic();
+
+    return function destroy() {
+        destroyed = true;
+        observer.disconnect();
+        clearTimeout(scanTimer);
+        clearTimeout(clickTimer);
+        clearInterval(reconcile);
+        document.removeEventListener('click', onClickCapture, true);
+        document.removeEventListener('focusin', onFocusIn, true);
+        document.removeEventListener('focusout', onFocusOut, true);
+        document.removeEventListener('click', onMaximizeClick, true);
+        for (const handle of allHandles()) handle.destroy();
+        handleSites.clear();
+    };
+}
+
+export { ALL_KEYS };

@@ -94,11 +94,24 @@ export function initList({ state, autosave }) {
         decorate();
     };
 
-    /** 位置变了（拖拽 / 整组移动 / 条目上下移）之后：先按 DOM 位置重算归属，再走常规收尾。 */
-    const afterPositionChange = () => {
+    /**
+     * 位置类改动的指纹：条目顺序 + 分组序/锚点 + 归属映射。拖拽开始时存一份，
+     * 结算时比对——用户实测：按住拖了一下又放回原地（其实没拖动）也会触发
+     * 自动保存、酒馆跟着弹「Preset updated」。指纹没变就走静默收尾，不保存。
+     */
+    const positionSignature = () => JSON.stringify({
+        order: currentOrderIds(),
+        groups: state.groups.map(g => [g.id, g.order, g.beforeKey ?? null]),
+        prompts: state.prompts,
+    });
+
+    /** 位置变了（拖拽 / 整组移动 / 条目上下移）之后：先按 DOM 位置重算归属，再走常规收尾。
+     *  给了拖拽前的指纹且结算后没变 → 只是摸了一下没真拖，走静默收尾不触发保存。 */
+    const afterPositionChange = (preSignature = null) => {
         const list = $list();
         if (list) state.recomputeFromSegments(readSegments(list));
-        afterMutation();
+        if (preSignature !== null && positionSignature() === preSignature) afterSilentChange();
+        else afterMutation();
     };
 
     // ---------- 加载与归位 ----------
@@ -578,6 +591,7 @@ export function initList({ state, autosave }) {
     // sortstop 时判断是不是落在了分组头上（见 bindSortable 里的说明）。
     let itemDragId = null;
     let itemDragPoint = null;
+    let itemDragSignature = null; // sortstart 时的位置指纹，sortstop 比对用（没真拖动就不保存）
 
     function onItemDragPointerMove(e) {
         if (itemDragId) itemDragPoint = { x: e.clientX, y: e.clientY };
@@ -602,13 +616,16 @@ export function initList({ state, autosave }) {
         $(document).on('sortstart.applecore', `#${LIST_ID}`, (event, ui) => {
             itemDragId = ui.item?.attr('data-pm-identifier') ?? ui.item?.[0]?.dataset.pmIdentifier ?? null;
             itemDragPoint = null;
+            itemDragSignature = positionSignature();
         });
         // 条目拖拽的收尾：分组头已被 cancel 选项排除，不会再有 sortable 拖分组头这回事
         $(document).on('sortstop.applecore', `#${LIST_ID}`, () => {
             const promptId = itemDragId;
             const point = itemDragPoint;
+            const preSignature = itemDragSignature;
             itemDragId = null;
             itemDragPoint = null;
+            itemDragSignature = null;
             // 拖到分组头上松手 = 移入该组（追加到段尾）。为什么需要这一手：原生 sortable
             // 的 items 只含条目，占位符只在条目之间定位，条目永远落不到「列表末尾一个
             // 非条目元素（空组头）」的下方，空组在末尾时就是死区，条目怎么拖都进不去。
@@ -618,13 +635,18 @@ export function initList({ state, autosave }) {
                 const list = $list();
                 const header = list ? headerAtPoint(point.x, point.y, list) : null;
                 if (header?.dataset.groupId) {
+                    // 落回自己组的原位（本来就是段尾）= 没真移动：比对 DOM 段序与归属，没变就静默
+                    const segSig = (el) => readSegments(el).map(s => (s.type === 'header' ? `g:${s.groupId}` : `p:${s.promptId}`)).join('|');
+                    const segBefore = segSig(list);
+                    const groupBefore = state.groupOf(promptId);
                     moveItemNode(promptId, header.dataset.groupId); // 先按旧归属搬节点，再改归属映射，两边对齐
                     state.movePrompt(promptId, header.dataset.groupId);
-                    afterMutation();
+                    if (segSig(list) === segBefore && state.groupOf(promptId) === groupBefore) afterSilentChange();
+                    else afterMutation();
                     return;
                 }
             }
-            afterPositionChange();
+            afterPositionChange(preSignature);
         });
     }
 
@@ -724,7 +746,7 @@ export function initList({ state, autosave }) {
         const list = $list();
         if (!header || !list?.contains(header)) return;
         e.preventDefault(); e.stopPropagation(); // 捕获阶段拦下：不让原生 sortable / 点击逻辑掺和
-        groupDrag = { pointerId: e.pointerId, grip, header, segment: segmentNodesOf(header), startY: e.clientY, dragging: false, blocks: null, target: null, markedEl: null };
+        groupDrag = { pointerId: e.pointerId, grip, header, segment: segmentNodesOf(header), startY: e.clientY, dragging: false, blocks: null, target: null, markedEl: null, preSignature: positionSignature() };
         try { grip.setPointerCapture(e.pointerId); } catch { /* 不支持捕获时靠 document 监听兜底 */ }
     }
 
@@ -797,7 +819,7 @@ export function initList({ state, autosave }) {
         if (!changes) return;
         if (target.after) target.block.last.after(...seg);
         else target.block.first.before(...seg);
-        afterPositionChange();
+        afterPositionChange(drag.preSignature);
     }
 
     // ---------- 重装饰观察 ----------

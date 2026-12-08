@@ -256,28 +256,25 @@
     justify-content: center;
     width: 34px !important;
     min-width: 34px !important;
-    height: 34px !important;
     flex: none !important;
     box-sizing: border-box !important;
 }
-/* 条目操作簇（分离/编辑/开关/分组）：每个图标钉成和分组头动作同宽的 34px
-   方格、居中——这样条目行和分组头行的图标共用同一套节拍，从右往左一列列
-   对得齐；缺了某个图标（如没有分离键的条目）也只是空一格，不会串位 */
+/* 条目操作簇（分离/编辑/开关/分组）与分组头对齐的做法：只对齐「宽度」，
+   不碰「高度」。图标格一律 34px 宽、行右内边距同为 8px，从右往左一列列
+   对得齐；高度不钉——条目行保持原生小高度（~24px），不许被图标格撑成
+   标题行（用户实测：钉 34px 高后条目个个像标题）。分组头自己的动作格
+   保持 34px 高，那行本来就是标题行，高一点是对的。 */
 #completion_prompt_manager_list.applecore-groups-on .prompt_manager_prompt_controls {
     display: inline-flex !important;
     align-items: center !important;
     gap: 2px !important;
 }
-/* 之前这条没带 !important 的 width/height 在 TT 里被主题压掉了（实测条目图标
-   节拍仍是原生的 ~23px，分组头却是 36px）——全部加重锤，并另起一条直接点名
-   三个原生动作类的规则双保险。两条都把图标钉成 34px 方格，与分组头同节拍 */
 #completion_prompt_manager_list.applecore-groups-on .prompt_manager_prompt_controls > * {
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
     width: 34px !important;
     min-width: 34px !important;
-    height: 34px !important;
     flex: none !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -291,7 +288,6 @@
     justify-content: center !important;
     width: 34px !important;
     min-width: 34px !important;
-    height: 34px !important;
     flex: none !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -550,7 +546,6 @@
     justify-content: center;
     width: 34px !important;
     min-width: 34px !important;
-    height: 34px !important;
     flex: none !important;
     box-sizing: border-box !important;
 }
@@ -617,4 +612,381 @@
 }
 #applecore_regex_group_menu .applecore-menu-item:hover {
     background: color-mix(in srgb, var(--SmartThemeQuoteColor) 20%, transparent);
+}
+
+/* ---------- 代码编辑器：全屏浮层 ---------- */
+.applecore-cm-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 12000;
+    display: flex;
+    flex-direction: column;
+    background: var(--SmartThemeBlurTintColor, rgba(20, 20, 20, 0.97));
+    color: var(--SmartThemeBodyColor);
+}
+.applecore-cm-fullscreen-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 8px;
+    font-size: 1em;
+    font-weight: 600;
+}
+.applecore-cm-fullscreen-close {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font-size: 16px;
+    cursor: pointer;
+}
+.applecore-cm-fullscreen-close:hover {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.applecore-cm-fullscreen-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    padding: 0 10px calc(10px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ---------- 楼层管理器 ---------- */
+/* 抽屉式窗口（对齐柏宝箱楼层目录的形态）：桌面居中卡片，移动端（≤600px）贴底
+   全高抽屉。z-index 10010 与柏宝箱同级，压在被主题改过的顶栏之上，不会被挡。 */
+.applecore-floor-window {
+    position: fixed;
+    inset: 0;
+    z-index: 10010;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.45);
+    box-sizing: border-box;
+    animation: acf-fade 0.16s ease;
+}
+.acf-panel {
+    display: flex;
+    flex-direction: column;
+    width: min(560px, 100%);
+    height: min(82vh, 760px);
+    max-height: min(82vh, 760px);
+    overflow: hidden;
+    background: var(--SmartThemeBlurTintColor, rgba(20, 20, 20, 0.97));
+    color: var(--SmartThemeBodyColor);
+    border: 1px solid var(--SmartThemeBorderColor, rgba(128, 128, 128, 0.35));
+    border-radius: 12px;
+    box-shadow: 0 18px 50px var(--SmartThemeShadowColor, rgba(0, 0, 0, 0.4));
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+    animation: acf-rise 0.18s ease;
+}
+@media (max-width: 600px) {
+    .applecore-floor-window {
+        padding: 0;
+        align-items: flex-end;
+    }
+    .acf-panel {
+        width: 100%;
+        height: 100dvh;
+        max-height: 100dvh;
+        border-radius: 0;
+        border: none;
+    }
+}
+@keyframes acf-fade {
+    from { opacity: 0; }
+}
+@keyframes acf-rise {
+    from { opacity: 0; transform: translateY(10px); }
+}
+/* 输入框跟着主题走：裸 input 在夜间主题下是刺眼的白底（酒馆输入框靠 .text_pole
+   吃主题，我们在 JS 里也给输入元素挂了 text_pole，这里再钉一层自己的底色兜底） */
+.acf-search,
+.acf-textarea {
+    background: var(--SmartThemeChatTintColor, color-mix(in srgb, currentColor 8%, transparent));
+    color: inherit;
+    border: 1px solid var(--SmartThemeBorderColor, color-mix(in srgb, currentColor 22%, transparent));
+    border-radius: 8px;
+    padding: 7px 10px;
+    box-sizing: border-box;
+}
+.applecore-floor-window[hidden],
+.acf-list-view[hidden],
+.acf-editor-view[hidden],
+.acf-head[hidden] {
+    display: none !important;
+}
+.acf-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 2px 10px;
+    /* 高度钉死：编辑页要藏掉 34px 高的叉号按钮，高度若随内容走，标题的
+       垂直位置就会跟着挪（用户实测编辑页标题偏高）。钉成 48px 后两页一致 */
+    height: 48px;
+    box-sizing: border-box;
+}
+.acf-title {
+    font-size: 1.05em;
+    font-weight: 600;
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+}
+.acf-count {
+    font-size: 0.8em;
+    font-weight: 400;
+    opacity: 0.65;
+}
+.acf-btn {
+    border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+    background: color-mix(in srgb, currentColor 6%, transparent);
+    color: inherit;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 0.9em;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.acf-btn:disabled {
+    opacity: 0.5;
+}
+.acf-close {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    font-size: 15px;
+}
+.acf-list-view {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.acf-tools {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+/* 搜索框与排序按钮等高：主题会给 .text_pole 钉高度（还带 !important），
+   我们也用 !important 钉回 38px，不然两边各执一词、高度永远对不齐 */
+.acf-tools .acf-search,
+.acf-tools .acf-sort {
+    height: 38px !important;
+    box-sizing: border-box;
+}
+.acf-tools .acf-search {
+    padding: 0 10px;
+    line-height: normal;
+}
+.acf-sort {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 14px;
+}
+.acf-search {
+    flex: 1;
+    min-width: 0;
+}
+.acf-filters {
+    display: flex;
+    gap: 6px;
+}
+.acf-chip {
+    border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+    background: transparent;
+    color: inherit;
+    border-radius: 999px;
+    padding: 4px 14px;
+    font-size: 0.88em;
+    cursor: pointer;
+}
+.acf-chip-on {
+    background: var(--SmartThemeQuoteColor, #8ab4f8);
+    border-color: transparent;
+    color: var(--SmartThemeBlurTintColor, #111);
+    font-weight: 600;
+}
+.acf-rows {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    -webkit-overflow-scrolling: touch;
+}
+.acf-row {
+    border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+    border-radius: 10px;
+    padding: 7px 10px;
+    background: color-mix(in srgb, currentColor 3%, transparent);
+}
+.acf-row-flash {
+    border-color: var(--SmartThemeQuoteColor, #8ab4f8);
+    box-shadow: 0 0 0 1px var(--SmartThemeQuoteColor, #8ab4f8);
+}
+.acf-row-head {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+}
+.acf-floor {
+    font-weight: 700;
+    font-size: 0.92em;
+    opacity: 0.85;
+}
+.acf-name {
+    font-weight: 600;
+    font-size: 0.92em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.acf-tag {
+    font-size: 0.72em;
+    padding: 1px 7px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    opacity: 0.8;
+    flex: none;
+}
+.acf-ghost {
+    opacity: 0.55;
+    font-size: 0.85em;
+}
+.acf-actions {
+    margin-left: auto;
+    display: flex;
+    gap: 2px;
+    flex: none;
+}
+.acf-icon-btn {
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    opacity: 0.75;
+}
+.acf-icon-btn:hover {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    opacity: 1;
+}
+.acf-icon-btn.acf-armed {
+    background: #b3261e;
+    color: #fff;
+    opacity: 1;
+}
+.acf-preview {
+    margin-top: 3px;
+    font-size: 0.88em;
+    opacity: 0.75;
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    cursor: pointer;
+    word-break: break-word;
+}
+.acf-preview mark {
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor, #8ab4f8) 45%, transparent);
+    color: inherit;
+    border-radius: 2px;
+}
+.acf-full {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed color-mix(in srgb, currentColor 20%, transparent);
+    font-size: 0.92em;
+    line-height: 1.55;
+    word-break: break-word;
+}
+.acf-full[hidden] {
+    display: none;
+}
+.acf-empty {
+    text-align: center;
+    opacity: 0.6;
+    padding: 30px 0;
+}
+.acf-pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.acf-pager-label {
+    font-size: 0.88em;
+    opacity: 0.75;
+}
+.acf-editor-view:not([hidden]) {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+/* 与窗口头 .acf-head 同高同内边距：两个标题头的高度严丝合缝一致 */
+.acf-edit-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 2px 10px;
+    height: 48px;
+    box-sizing: border-box;
+}
+.acf-edit-title {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+    font-size: 1.05em;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* 返回/保存等宽，中间的标题才是真居中 */
+.acf-back,
+.acf-save {
+    min-width: 68px;
+    text-align: center;
+}
+.acf-save {
+    background: var(--SmartThemeQuoteColor, #8ab4f8);
+    border-color: transparent;
+    color: var(--SmartThemeBlurTintColor, #111);
+    font-weight: 600;
+}
+.acf-back.acf-armed {
+    background: #b3261e;
+    border-color: transparent;
+    color: #fff;
+}
+.acf-textarea {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    resize: none;
+    box-sizing: border-box;
+}
+.acf-editor-view .applecore-cm-editor {
+    flex: 1;
+    min-height: 0;
 }
