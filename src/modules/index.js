@@ -16,7 +16,9 @@
 //   saveSettings,      // () => 保存整个扩展设置（已防抖）
 // }
 import presetGroups from './preset-groups.js';
+import regexGroups from './regex-groups.js';
 
 export const MODULES = [
     presetGroups,
+    regexGroups,
 ];
