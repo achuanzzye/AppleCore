@@ -1010,3 +1010,211 @@
     flex: 1;
     min-height: 0;
 }
+
+/* ---------- 世界书管理 ---------- */
+/* 窗口外壳复用楼层管理器的 .applecore-floor-window / .acf-panel / .acf-head，
+   这里只补本功能自己的区/行/开关样式（acw- 前缀） */
+.applecore-wb-window .acf-panel {
+    gap: 8px;
+}
+.acw-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.acw-info {
+    font-size: 0.85em;
+    opacity: 0.75;
+    padding: 0 2px;
+}
+.acw-section {
+    border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+    border-radius: 12px;
+    padding: 8px 10px 10px;
+    background: color-mix(in srgb, currentColor 3%, transparent);
+}
+.acw-sec-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    cursor: pointer;
+}
+.acw-sec-title {
+    font-weight: 600;
+}
+.acw-count {
+    font-size: 0.85em;
+    opacity: 0.65;
+}
+.acw-fold {
+    margin-left: auto;
+    width: 24px;
+    text-align: center;
+    opacity: 0.6;
+    font-size: 0.85em;
+}
+.acw-sec-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+}
+.acw-sec-body[hidden] {
+    display: none !important;
+}
+.acw-toolbar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 2px;
+}
+.acw-hint {
+    font-size: 0.9em;
+    opacity: 0.65;
+    padding: 6px 2px;
+}
+.acw-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 8px;
+    border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+    border-radius: 10px;
+    background: color-mix(in srgb, currentColor 4%, transparent);
+}
+.acw-row-col {
+    flex-direction: column;
+    align-items: stretch;
+}
+.acw-row-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.acw-row-main {
+    flex: 1;
+    min-width: 0;
+}
+.acw-row-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.acw-row-keys {
+    font-size: 0.8em;
+    opacity: 0.6;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+/* 参与开关：小药丸 */
+.acw-switch {
+    flex: none;
+    width: 42px;
+    height: 24px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    padding: 0;
+    cursor: pointer;
+    position: relative;
+    box-sizing: border-box;
+}
+.acw-knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.55;
+    transition: left 0.15s ease, opacity 0.15s ease;
+}
+.acw-switch[data-on="true"] {
+    background: var(--SmartThemeQuoteColor, #8ab4f8);
+    border-color: transparent;
+}
+.acw-switch[data-on="true"] .acw-knob {
+    left: 20px;
+    background: #fff;
+    opacity: 1;
+}
+/* 三态分段：跟随 / 开 / 关 */
+.acw-seg {
+    flex: none;
+    display: inline-flex;
+    border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+    border-radius: 8px;
+    overflow: hidden;
+}
+.acw-seg-btn {
+    border: none;
+    background: transparent;
+    color: inherit;
+    padding: 5px 11px;
+    font-size: 0.9em;
+    cursor: pointer;
+}
+.acw-seg-btn + .acw-seg-btn {
+    border-left: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+.acw-seg-on {
+    background: var(--SmartThemeQuoteColor, #8ab4f8);
+    color: var(--SmartThemeBlurTintColor, #111);
+    font-weight: 600;
+}
+.acw-seg-line {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+.acw-seg-label {
+    font-size: 0.85em;
+    opacity: 0.65;
+}
+/* 全局世界书：按书分组 */
+.acw-book {
+    border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+    border-radius: 10px;
+    padding: 6px 8px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.acw-book-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    cursor: pointer;
+}
+.acw-book-name {
+    font-weight: 600;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.acw-book-actions {
+    margin-left: auto;
+    display: inline-flex;
+    gap: 6px;
+    flex: none;
+}
+.acw-book-head .acw-fold {
+    margin-left: 0;
+}
+.acw-mini {
+    padding: 3px 9px;
+    font-size: 0.85em;
+}
+.acw-armed {
+    background: #b3261e !important;
+    border-color: transparent !important;
+    color: #fff !important;
+}

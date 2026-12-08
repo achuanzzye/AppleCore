@@ -19,10 +19,12 @@ import presetGroups from './preset-groups.js';
 import regexGroups from './regex-groups.js';
 import codeEditor from './code-editor.js';
 import floorManager from './floor-manager.js';
+import worldbookManager from './worldbook-manager.js';
 
 export const MODULES = [
     presetGroups,
     regexGroups,
     codeEditor,
     floorManager,
+    worldbookManager,
 ];
