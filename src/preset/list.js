@@ -338,6 +338,18 @@ export function initList({ state, autosave }) {
             <div class="applecore-menu-item" data-action="create">以此条目创建分组</div>
             <div class="applecore-menu-item" data-action="up">上移</div>
             <div class="applecore-menu-item" data-action="down">下移</div>`;
+        // 菜单挂在 body 上，位于设置抽屉（.openDrawer）之外。ST 有个 document 级 click 处理：
+        // 点到任何不在 openDrawer 里的元素，就把所有未钉住的抽屉关掉（script.js 的 autoclose）。
+        // 不拦的话，点任何菜单项都会先把预设所在的设置面板收回去（实测：点「以此条目创建分组」
+        // 后面板当场关闭、被弹回主界面，行内改名的输入框还留着焦点和输入法，画面撕裂）。
+        // 所以菜单内的指针/点击事件一律在菜单这一层截停，自己处理，不冒泡到 document；
+        // document 上的 onMenuClick 只剩下「点菜单外关菜单」一个职责。
+        for (const type of ['pointerdown', 'mousedown', 'click']) {
+            menu.addEventListener(type, (e) => {
+                e.stopPropagation();
+                if (type === 'click') onMenuClick(e);
+            });
+        }
         document.body.append(menu);
         const rect = anchor.getBoundingClientRect();
         menu.style.top = `${Math.min(rect.bottom + 4, window.innerHeight - menu.offsetHeight - 8)}px`;
