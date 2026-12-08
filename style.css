@@ -99,6 +99,11 @@
     color: var(--SmartThemeBodyColor);
     list-style: none;
 }
+/* 紧跟在表头分隔线后面的第一个分组头不要上边距——不然「名称」行和第一行
+   之间会空出一大截（分组头之间的 6px 间隔只该出现在头与头之间） */
+#completion_prompt_manager_list > .completion_prompt_manager_list_separator + li.applecore-group-header {
+    margin-top: 0;
+}
 /* 直接子元素一律不许被主题拉伸/浮动，只有名字可以伸缩 */
 #completion_prompt_manager_list li.applecore-group-header > * {
     flex: none !important;
@@ -157,8 +162,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
+    width: 34px;
+    height: 34px;
     flex: none;
     cursor: pointer;
     opacity: 0.75;
@@ -213,16 +218,25 @@
    （见下一条），腾出位置后这个按钮恢复到接近原生的大小 */
 #completion_prompt_manager_list .applecore-group-btn {
     cursor: pointer;
-    padding: 2px;
+    padding: 0;
     font-size: calc(var(--mainFontSize) * 0.95);
     opacity: 0.7;
 }
-/* 条目操作簇（分离/编辑/开关/分组）原生是几个内联 span 贴在一起，太容易误触。
-   改成 flex 并给图标之间留出和分组头动作簇相近的间距，点按目标彼此分开 */
+/* 条目操作簇（分离/编辑/开关/分组）：每个图标钉成和分组头动作同宽的 34px
+   方格、居中——这样条目行和分组头行的图标共用同一套节拍，从右往左一列列
+   对得齐；缺了某个图标（如没有分离键的条目）也只是空一格，不会串位 */
 #completion_prompt_manager_list.applecore-groups-on .prompt_manager_prompt_controls {
     display: inline-flex !important;
     align-items: center;
-    gap: 10px;
+    gap: 2px;
+}
+#completion_prompt_manager_list.applecore-groups-on .prompt_manager_prompt_controls > span {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    flex: none;
 }
 /* 条目右侧的词符计数：经常是加载不出来的「-」，占着一列地方把所有图标挤小。
    用户拍板藏掉——只藏条目行里的（列表上方的总词符数不动），且只在分组模块
@@ -234,8 +248,11 @@
    占位，数字没了空位还在，图标照样被挤在中间。这里把条目行改回三列
    （拖柄/名字/操作簇）并收掉右边距，把那列彻底还给图标。主题若用 flex
    布局，grid-template-columns 自动失效，右边距那条单独生效，无副作用 */
+/* 列宽照着原生四列改：第一列（拖柄）必须留够原生宽度——写成 auto 它会缩到
+   只剩字形宽，左边的拖柄和条目类型图标就被挤到一起（实测教训）；第四列
+   （词符）归零，数字连同它那一列一起消失 */
 #completion_prompt_manager_list.applecore-groups-on li.completion_prompt_manager_prompt {
-    grid-template-columns: auto minmax(0, 1fr) auto !important;
+    grid-template-columns: 2.4em minmax(0, 1fr) auto 0px !important;
     padding-right: 6px !important;
 }
 
@@ -282,7 +299,7 @@
     align-items: center;
     justify-content: center;
     width: 30px;
-    height: 30px;
+    height: 26px;
     cursor: pointer;
     opacity: 0.75;
 }
