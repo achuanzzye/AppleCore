@@ -45,6 +45,32 @@ export async function initPanel({ modules, settings, apply, onModuleToggle }) {
     tabs.addEventListener('click', (e) => show(e.target.closest('.applecore_tab')?.dataset.category));
     show(categories[0]);
 
+    // 「刷新界面」：TT/iOS 没有刷新页面的入口，更新完扩展只能重启 App——这里直接
+    // location.reload() 重载整个酒馆页面，新代码即刻生效。两步确认防误触：
+    // 生成中误点刷新会打断流式输出，先武装（文案变「再点一次确认刷新」），
+    // 2.5 秒内再点才真刷新，超时自动解除。
+    const refreshBtn = root.querySelector('#applecore_refresh_ui');
+    if (refreshBtn) {
+        const label = refreshBtn.querySelector('span');
+        let armTimer = null;
+        const disarm = () => {
+            refreshBtn.classList.remove('applecore_refresh_armed');
+            if (label) label.textContent = '刷新界面';
+            if (armTimer) { clearTimeout(armTimer); armTimer = null; }
+        };
+        refreshBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (refreshBtn.classList.contains('applecore_refresh_armed')) {
+                location.reload();
+                return;
+            }
+            refreshBtn.classList.add('applecore_refresh_armed');
+            if (label) label.textContent = '再点一次确认刷新';
+            armTimer = setTimeout(disarm, 2500);
+        });
+    }
+
     // 开关只影响模块是否生效；选项改动即时生效并保存
     root.addEventListener('change', (e) => {
         const input = e.target;
