@@ -6,7 +6,8 @@
 // beforeKey 是空分组的位置锚点（'p:<promptId>' / 'g:<groupId>' / null=末尾）：空组没有成员
 // 可锚定，列表被原生重建后只能靠它复位；非空组靠第一个成员锚定，不用它。
 // 拿不到预设设置对象时降级：存 extension_settings.AppleCore.presetGroupsFallback[预设名]，并打一条警告。
-// 迁移：我们自己的位置为空、但柏宝箱的位置（extensions.baibaiToolkit.presetPromptGroups）有数据时，采纳一次。
+// 迁移：我们自己的位置「键不存在」、但柏宝箱的位置（extensions.baibaiToolkit.presetPromptGroups）有数据时，
+// 采纳一次，采纳后把柏宝箱的那个叶子删掉（防复活 + 清残留）。键存在但内容为空 = 用户删光了，是权威状态，绝不回头采纳。
 //
 // 分段模型：组 = prompt_order 里一段连续条目，视觉顺序 = 发送顺序。
 // 组开关是遮罩：关组时把成员在 prompt_order 里的 enabled 压成 false，同时把成员自己的开关
@@ -55,7 +56,10 @@ function readRawState() {
     if (oai) {
         oai.extensions ??= {};
         const ours = getPath(oai.extensions, OUR_PATH);
-        if (!isEmptyState(ours)) return { state: clone(ours), source: 'preset' };
+        // 「键存在」即权威，哪怕内容是空的：用户把分组全删光时我们存的就是空状态，
+        // 若按「空 = 没写过」处理，就会掉下去把柏宝箱的旧数据再采纳一遍——删掉的组
+        // 全数复活（实测踩过）。只有键根本不存在时，才轮到迁移采纳。
+        if (ours !== undefined && ours !== null) return { state: clone(ours), source: 'preset' };
         const baibai = getPath(oai.extensions, BAIBAI_PATH);
         if (!isEmptyState(baibai)) return { state: clone(baibai), source: 'baibai' };
         return { state: null, source: 'preset' };
@@ -66,10 +70,28 @@ function readRawState() {
     }
     const name = getPresetName();
     const stored = fallbackStore?.presetGroupsFallback?.[name];
-    if (!isEmptyState(stored)) return { state: clone(stored), source: 'fallback' };
+    if (stored !== undefined && stored !== null) return { state: clone(stored), source: 'fallback' };
     const storedBaibai = fallbackStore?.presetGroupsFallbackBaibai?.[name];
     if (!isEmptyState(storedBaibai)) return { state: clone(storedBaibai), source: 'baibai' };
     return { state: null, source: 'fallback' };
+}
+
+/**
+ * 迁移采纳完成后，把柏宝箱留在预设里的 presetPromptGroups 叶子删掉。
+ * 不删的话它永远躺在预设文件里：既是用户说的「残留数据」，也是复活的源头。
+ * 只删这一个叶子，baibaiToolkit 的其他键（正则分组等）原样不动。
+ * 这里只改活对象，落盘随下一次预设保存（自动保存或用户手动保存）一起走，
+ * 不为了清理而单独触发保存——decorate/load 路径不许 schedule 自动保存（不变量）。
+ */
+function clearBaibaiLeaf() {
+    const oai = getOaiSettings();
+    const toolkit = oai?.extensions?.baibaiToolkit;
+    if (toolkit && typeof toolkit === 'object' && 'presetPromptGroups' in toolkit) {
+        delete toolkit.presetPromptGroups;
+    }
+    const name = getPresetName();
+    const fb = fallbackStore?.presetGroupsFallbackBaibai;
+    if (fb && name in fb) delete fb[name];
 }
 
 export class GroupState {
@@ -89,7 +111,7 @@ export class GroupState {
         this.groups = Array.isArray(state?.groups) ? state.groups : [];
         this.prompts = state?.prompts && typeof state.prompts === 'object' ? state.prompts : {};
         this.normalize(orderIds);
-        if (source === 'baibai') this.save(); // 迁移：采纳后立刻写到我们自己的位置
+        if (source === 'baibai') { this.save(); clearBaibaiLeaf(); } // 迁移：采纳后写到我们自己的位置，并清掉柏宝箱的残留叶子，防复活
         return this;
     }
 
