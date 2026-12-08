@@ -235,8 +235,9 @@
     box-shadow: 0 -3px 0 0 var(--SmartThemeQuoteColor) !important;
 }
 
-/* 预设分组：成员状态 */
-#completion_prompt_manager_list .applecore-member-collapsed {
+/* 预设分组：成员状态。折叠隐藏这条必须压得过条目行的 display:grid，
+   选择器分量和那条对齐（都带 .applecore-groups-on + li），再靠 :not 排除双保险 */
+#completion_prompt_manager_list.applecore-groups-on li.applecore-member-collapsed {
     display: none !important;
 }
 #completion_prompt_manager_list .applecore-member-group-off {
@@ -306,7 +307,7 @@
 /* 列宽照着原生四列改：第一列（拖柄）必须留够原生宽度——写成 auto 它会缩到
    只剩字形宽，左边的拖柄和条目类型图标就被挤到一起（实测教训）；第四列
    （词符）归零，数字连同它那一列一起消失 */
-#completion_prompt_manager_list.applecore-groups-on li.completion_prompt_manager_prompt {
+#completion_prompt_manager_list.applecore-groups-on li.completion_prompt_manager_prompt:not(.applecore-member-collapsed) {
     display: grid !important;
     grid-template-columns: 2.4em minmax(0, 1fr) auto 0px !important;
     padding-right: 8px !important; /* 和分组头的右内边距一致，两类行的右列才能对齐 */
