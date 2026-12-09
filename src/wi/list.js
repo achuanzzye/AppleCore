@@ -1,477 +1,557 @@
-// 世界书列表 UI 重构（模块 worldbook-ui）：装饰层
-//
-// 路线：只装饰，不接管渲染。绝不 patch 原生渲染、不替换列表元素；唯一的
-// DOM 搬运是把条目自己的参数块挪进条目自己的「其他设置」折叠（同子树内
-// 移动，原生按 name 在条目内查询/绑事件，搬完仍找得到）。
-// 观感目标（排版学 st-mate、配色贴原生）：
-//   1. #world_popup / #WorldInfo 加作用域类 applecore-wi-on，整页样式在
-//      style.css 该作用域下：全页控件统一 34px 高、卡片化、参数组在展开时
-//      才出现（收起态靠 CSS :has(箭头.down) 把参数组藏掉，不动 DOM）；
-//   2. 每条条目头贴三件装饰（都跟着原生元素走，原生重渲染后重贴）：
-//      - 状态胶囊：圆点 + 人话标签，替代 🔵🟢🔗 下拉（原生 select 视觉隐藏，
-//        保存链还走它）；点胶囊蓝↔绿循环，向量态开三态菜单（不抄 st-mate
-//        点胶囊把向量条目静默改蓝灯的坑）；
-//      - 位置徽章：@D0 SYS 这类短标签，读 position/depth 现算；
-//      - 正文预览：收起时在标题下显示正文第一行（数据走 loadWorldInfo，
-//        按条目 uid 对位；拿不到就不显示）。
-//
-// 装饰无状态、幂等：原生整表重渲染后装饰随之消失，观察者重新贴即可；
-// 预览数据只是缓存，渲染空窗不会清掉任何用户数据。
+// 世界书界面（重写版）：不再装饰原生条目列表——装饰层在 TT 里和原生
+// 懒建表单互相打架（v1-v6 的卡死/折叠失效都源于此）。改为 st-mate 的路子：
+// 在原生弹窗里藏起原生条目列表，自己按图渲染卡片 + 编辑器，数据直接走
+// loadWorldInfo/saveWorldInfo（与「世界书管理」同一条原生通道）。
+// 书的切换/新建/导入/导出/删除仍用原生顶部那一行；全局启用名单也在原生那边，
+// 本模块只接管「条目列表 + 条目编辑」这一块。
+// 条目对象从 loadWorldInfo 拿到后就地改字段再整本保存，未知字段原样保留，不丢数据。
 
 import { getCtx } from '../wb/st.js';
+import { mountEditor } from '../editor/mount.js';
 
-const PILL_CLASS = 'applecore-wi-pill';
-const BADGE_CLASS = 'applecore-wi-badge';
-const PREVIEW_CLASS = 'applecore-wi-preview';
-const FOLD_CLASS = 'applecore-wi-fold';
-const MENU_ID = 'applecore_wi_state_menu';
+const POSITIONS = [
+    [0, '↑ 角色设定前', '↑Char'], [1, '↓ 角色设定后', '↓Char'],
+    [2, '↑ 示例消息前', '↑EM'], [3, '↓ 示例消息后', '↓EM'],
+    [4, '@D 深度', ''], [5, '↑ 作者注释前', '↑AN'], [6, '↓ 作者注释后', '↓AN'],
+    [7, 'Outlet', 'Outlet'],
+];
+const ROLES = [[0, '系统', 'SYS'], [1, '用户', 'USR'], [2, '助手', 'AI']];
+const LOGICS = [[0, '与任意'], [1, '非所有'], [2, '非任意'], [3, '与所有']];
+const TRIGGERS = [['normal', '普通'], ['continue', '续写'], ['impersonate', '冒充'], ['swipe', '滑动'], ['regenerate', '重新生成'], ['quiet', '安静']];
 const STATES = {
     constant: { label: '一直生效', dot: 'is-constant' },
-    normal: { label: '提到词触发', dot: 'is-keyword' },
-    vectorized: { label: '向量触发', dot: 'is-vector' },
+    normal: { label: '提到词触发', dot: 'is-normal' },
+    vectorized: { label: '向量触发', dot: 'is-vectorized' },
 };
-const CYCLE = { constant: 'normal', normal: 'constant' }; // 向量不进循环
-const POSITION_SHORT = { 0: '↑Char', 1: '↓Char', 5: '↑EM', 6: '↓EM', 2: '↑AN', 3: '↓AN', 7: 'Outlet' };
-const ROLE_SHORT = { 0: 'SYS', 1: 'USR', 2: 'AI' };
+
+function defaultEntry(uid) {
+    return {
+        uid, key: [], keysecondary: [], comment: '', content: '',
+        constant: false, vectorized: false, selective: true, selectiveLogic: 0,
+        addMemo: false, order: 100, position: 0, disable: false, ignoreBudget: false,
+        excludeRecursion: false, preventRecursion: false,
+        matchPersonaDescription: false, matchCharacterDescription: false,
+        matchCharacterPersonality: false, matchCharacterDepthPrompt: false,
+        matchScenario: false, matchCreatorNotes: false,
+        delayUntilRecursion: 0, probability: 100, useProbability: true, depth: 4,
+        outletName: '', group: '', groupOverride: false, groupWeight: 100,
+        scanDepth: null, caseSensitive: null, matchWholeWords: null, useGroupScoring: null,
+        automationId: '', role: 0, sticky: null, cooldown: null, delay: null,
+        characterFilter: { isExclude: false, names: [], tags: [] }, triggers: [],
+    };
+}
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const splitKeys = (s) => String(s ?? '').split(/[,，]/).map(x => x.trim()).filter(Boolean);
+const stateOf = (entry) => entry.constant ? 'constant' : entry.vectorized ? 'vectorized' : 'normal';
+
+function badgeText(entry) {
+    if (Number(entry.position) === 4) {
+        const role = ROLES.find(r => r[0] === Number(entry.role ?? 0))?.[2] ?? 'SYS';
+        return `@D${entry.depth ?? 4} ${role}`;
+    }
+    return POSITIONS.find(p => p[0] === Number(entry.position))?.[2] ?? '';
+}
 
 export function initWorldbookUi({ isEnabled }) {
+    const ctx0 = getCtx();
     let destroyed = false;
-    let decorating = false;
+    let container = null;
+    let bookName = '';
+    let bookData = null;
+    let expandedUid = null;
+    let cm = null; // 当前展开条目的 CodeMirror 句柄
+    let searchText = '';
+    let sortMode = 'order';
+    let saveTimer = null;
+    let selfSaveAt = 0;
+    let pollTimer = null;
 
-    const $popup = () => document.querySelector('#world_popup');
-    const $drawer = () => document.querySelector('#WorldInfo');
-    const stateOf = (select) => (STATES[select?.value] ? select.value : 'normal');
-    const entrySelect = (entry) => entry?.querySelector('select[name="entryStateSelector"]');
+    const selectedBook = () => document.querySelector('#world_editor_select')?.value || '';
 
-    // ---------- 状态胶囊 ----------
+    // ---------- 数据 ----------
 
-    function buildPill(select) {
-        const pill = document.createElement('button');
-        pill.type = 'button';
-        pill.className = PILL_CLASS;
-        pill.innerHTML = '<span class="applecore-wi-dot"></span><span class="applecore-wi-pill-label"></span>';
-        select.after(pill);
-        syncPill(pill, select);
-        return pill;
-    }
-
-    function syncPill(pill, select) {
-        const state = stateOf(select);
-        pill.dataset.state = state;
-        const dot = pill.querySelector('.applecore-wi-dot');
-        if (dot) dot.className = `applecore-wi-dot ${STATES[state].dot}`;
-        const label = pill.querySelector('.applecore-wi-pill-label');
-        if (label) label.textContent = STATES[state].label;
-        pill.title = state === 'vectorized'
-            ? '向量触发（点击选择触发方式）'
-            : '点击切换触发方式（常驻 / 关键词）';
-    }
-
-    /** 走原生保存链改状态：改 select 的值并触发它的 input 处理器。 */
-    function setState(select, value) {
-        const $ = window.jQuery;
-        if ($) $(select).val(value).trigger('input');
-        else {
-            select.value = value;
-            select.dispatchEvent(new Event('input', { bubbles: true }));
-            select.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-    }
-
-    // ---------- 位置徽章 ----------
-
-    function badgeText(entry) {
-        const posSel = entry.querySelector('select[name="position"]');
-        if (!posSel) return '';
-        if (posSel.value === '4') {
-            const opt = posSel.options[posSel.selectedIndex];
-            const role = ROLE_SHORT[opt?.dataset.role ?? '0'] ?? 'SYS';
-            const depth = entry.querySelector('input[name="depth"]')?.value ?? '0';
-            return `@D${depth} ${role}`;
-        }
-        return POSITION_SHORT[posSel.value] ?? '';
-    }
-
-    function syncBadge(entry) {
-        const badge = entry.querySelector(`.${BADGE_CLASS}`);
-        if (!badge) return;
-        const text = badgeText(entry);
-        badge.textContent = text;
-        badge.style.display = text ? '' : 'none';
-    }
-
-    // ---------- 正文预览（loadWorldInfo 数据，按 uid 对位） ----------
-
-    let bookCache = { name: null, entries: null, promise: null };
-
-    function currentBookName() {
-        return document.querySelector('#world_editor_select')?.value || '';
-    }
-
-    async function ensureBookData() {
-        const name = currentBookName();
-        if (!name) return null;
-        if (bookCache.name === name && bookCache.entries) return bookCache.entries;
-        if (bookCache.name === name && bookCache.promise) return bookCache.promise;
+    async function loadBook(name) {
         const ctx = getCtx();
-        if (typeof ctx?.loadWorldInfo !== 'function') return null;
-        const promise = Promise.resolve(ctx.loadWorldInfo(name))
-            .then(data => {
-                if (bookCache.name !== name || destroyed) return null;
-                bookCache.entries = data?.entries ?? null;
-                bookCache.promise = null;
-                return bookCache.entries;
-            })
-            .catch(() => null);
-        bookCache = { name, entries: null, promise };
-        return promise;
-    }
-
-    function fillPreviews() {
-        const entries = bookCache.entries;
-        if (!entries || destroyed) return;
-        document.querySelectorAll('#world_popup_entries_list > .world_entry').forEach(entry => {
-            const preview = entry.querySelector(`.${PREVIEW_CLASS}`);
-            const select = entrySelect(entry);
-            if (!preview || !select) return;
-            // uid 三路兜底：条目元素的 uid 属性（ST 建条目时 attr 设置）、
-            // 条目元素的 jQuery data（ST 自己的代码读这个）、标题框的 jQuery data
-            const uid = entry.getAttribute('uid')
-                ?? window.jQuery?.(entry).data('uid')
-                ?? window.jQuery?.(entry.querySelector('textarea[name="comment"]')).data('uid')
-                ?? window.jQuery?.(select).data('uid');
-            const content = uid != null ? entries[uid]?.content : null;
-            const line = typeof content === 'string'
-                ? content.split('\n').map(s => s.trim()).find(s => s.length > 0) ?? ''
-                : '';
-            preview.textContent = line;
-            preview.style.display = line ? '' : 'none';
-        });
-    }
-
-    function refreshPreviews() {
-        if (bookCache.entries) fillPreviews();
-        else ensureBookData().then(() => fillPreviews());
-    }
-
-    // ---------- 三态菜单（只给向量条目改状态用） ----------
-
-    function closeMenu() {
-        document.getElementById(MENU_ID)?.remove();
-    }
-
-    function openMenu(pill, select) {
-        closeMenu();
-        const menu = document.createElement('div');
-        menu.id = MENU_ID;
-        const current = stateOf(select);
-        menu.innerHTML = Object.entries(STATES).map(([value, s]) =>
-            `<div class="applecore-wi-menu-item" data-value="${value}">
-                <span class="applecore-wi-dot ${s.dot}"></span><span>${s.label}</span>
-                ${value === current ? '<span class="applecore-wi-menu-check">✓</span>' : ''}
-            </div>`).join('');
-        // ST 抽屉自动关闭：菜单挂 body，必须把整套指针事件都拦在菜单内
-        for (const type of ['touchstart', 'touchend', 'pointerdown', 'mousedown', 'click']) {
-            menu.addEventListener(type, (e) => e.stopPropagation());
-        }
-        menu.addEventListener('click', (e) => {
-            const item = e.target.closest('.applecore-wi-menu-item');
-            if (!item) return;
-            setState(select, item.dataset.value);
-            const entry = pill.closest('.world_entry');
-            const p = entry?.querySelector(`.${PILL_CLASS}`);
-            if (p) syncPill(p, select);
-            closeMenu();
-        });
-        document.body.append(menu);
-        const r = pill.getBoundingClientRect();
-        menu.style.top = `${Math.min(r.bottom + 4, window.innerHeight - 150)}px`;
-        menu.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 170))}px`;
-    }
-
-    // ---------- 「其他设置」折叠（展开态只露关键词 + 正文，其余全收进来） ----------
-    // 搬运原则：只在条目自己的子树内移动，原生按 name 在条目内查询/绑事件，
-    // 搬完仍找得到；原生整表重渲染后折叠随之消失，装饰时重建。
-
-    const MODE_CLASS = 'applecore-wi-mode';
-    const TITLE_CLASS = 'applecore-wi-title';
-
-    /** 表单里的标题字段（照效果图）：与条目头的标题框双向同步，改动走标题框的原生事件保存。 */
-    function buildTitleField(entry, root) {
-        const comment = entry.querySelector('textarea[name="comment"]');
-        if (!comment) return;
-        let wrap = root.querySelector(`:scope > .${TITLE_CLASS}`);
-        if (!wrap) {
-            wrap = document.createElement('div');
-            wrap.className = TITLE_CLASS;
-            wrap.innerHTML = '<small>条目标题 / 备注</small>';
-            const input = document.createElement('input');
-            input.type = 'text';
-            input.className = 'text_pole';
-            input.placeholder = '条目标题 / 备注';
-            input.addEventListener('input', () => {
-                comment.value = input.value;
-                comment.dispatchEvent(new Event('input', { bubbles: true }));
-                comment.dispatchEvent(new Event('change', { bubbles: true }));
-            });
-            // 条目头本身是抽屉开关，表单里的输入不能冒泡惊动它（虽然不在头里，保险起见）
-            input.addEventListener('click', (e) => e.stopPropagation());
-            wrap.append(input);
-            root.prepend(wrap);
-        }
-        const input = wrap.querySelector('input');
-        if (input && document.activeElement !== input) input.value = comment.value;
-    }
-
-    function syncModeSeg(entry) {
-        const seg = entry.querySelector(`.${MODE_CLASS}`);
-        const select = entrySelect(entry);
-        if (!seg || !select) return;
-        const cur = stateOf(select);
-        seg.querySelectorAll('button[data-value]').forEach(b => b.classList.toggle('is-active', b.dataset.value === cur));
-    }
-
-    /** 触发方式分段钮（照效果图：表单顶部三段，点选走原生保存链，与胶囊同步）。 */
-    function buildModeSeg(entry, root) {
-        const select = entrySelect(entry);
-        if (!select) return;
-        let seg = root.querySelector(`:scope > .${MODE_CLASS}`);
-        if (!seg) {
-            seg = document.createElement('div');
-            seg.className = MODE_CLASS;
-            seg.innerHTML = '<small>触发方式</small><div class="applecore-wi-seg">'
-                + Object.entries(STATES).map(([v, s]) => `<button type="button" data-value="${v}"><span class="applecore-wi-dot ${s.dot}"></span>${s.label}</button>`).join('')
-                + '</div>';
-            seg.addEventListener('click', (e) => {
-                const btn = e.target.closest('button[data-value]');
-                if (!btn) return;
-                e.stopPropagation();
-                setState(select, btn.dataset.value);
-                syncModeSeg(entry);
-                const pill = entry.querySelector(`.${PILL_CLASS}`);
-                if (pill) syncPill(pill, select);
-            });
-            // 排在标题字段下面、关键词上面（效果图的顺序）
-            const titleWrap = root.querySelector(`:scope > .${TITLE_CLASS}`);
-            if (titleWrap) titleWrap.after(seg);
-            else root.prepend(seg);
-        }
-        syncModeSeg(entry);
-    }
-
-    function buildFold(entry) {
-        const form = entry.querySelector('.world_entry_edit');
-        if (!form) return; // 编辑表单是点开条目才懒创建的，没建出来就先不折
-        const root = form.querySelector(':scope > .flex-container') ?? form;
-        buildTitleField(entry, root);
-        buildModeSeg(entry, root);
-        let fold = root.querySelector(`:scope > .${FOLD_CLASS}`);
-        if (!fold) {
-            fold = document.createElement('div');
-            fold.className = FOLD_CLASS;
-            fold.innerHTML = '<button type="button" class="applecore-wi-fold-head"><span>其他设置</span><span class="applecore-wi-fold-chevron">⌄</span></button><div class="applecore-wi-fold-body"></div>';
-            root.append(fold);
-        } else if (fold !== root.lastElementChild) {
-            root.append(fold); // 永远钉在表单最底下
-        }
-        const body = fold.querySelector('.applecore-wi-fold-body');
-        const move = (el) => { if (el && el.parentElement !== body) body.append(el); };
-
-        move(entry.querySelector('.WIEnteryHeaderControls')); // 位置/深度/顺序/概率（在条目头里）
-        move(root.querySelector('[name="perEntryOverridesBlock"]')); // 扫描深度等覆盖项
-        const recursion = entry.querySelector('[name="contentAndCharFilterBlock"] .justifySpaceBetween > .flex-container');
-        if (recursion && recursion.parentElement !== body) {
-            recursion.classList.add('applecore-wi-recursion');
-            move(recursion); // 递归四项从正文标题行里抠出来
-        }
-        // 组行 / 角色过滤行 / 底部控件：把锚点所在的最顶层块整块搬
-        const topBlock = (anchor) => {
-            let el = anchor;
-            while (el && el.parentElement !== root) el = el.parentElement;
-            return el;
-        };
-        for (const sel of ['input[name="group"]', 'select[name="characterFilter"]', '[name="WIEntryBottomControls"]']) {
-            const anchor = root.querySelector(sel);
-            if (anchor && !anchor.closest(`.${FOLD_CLASS}`)) move(topBlock(anchor));
-        }
-    }
-
-    // ---------- 装饰 ----------
-
-    function decorateEntry(entry) {
-        const select = entrySelect(entry);
-        if (!select) return;
-        if (!entry.querySelector(`.${PILL_CLASS}`)) buildPill(select);
-        else syncPill(entry.querySelector(`.${PILL_CLASS}`), select);
-
-        const titleBox = entry.querySelector('.WIEntryTitleAndStatus');
-        if (titleBox && !entry.querySelector(`.${BADGE_CLASS}`)) {
-            const badge = document.createElement('span');
-            badge.className = BADGE_CLASS;
-            titleBox.append(badge);
-        }
-        syncBadge(entry);
-
-        const header = entry.querySelector('.inline-drawer-header');
-        const thin = entry.querySelector('.world_entry_thin_controls');
-        if (header && thin && !entry.querySelector(`.${PREVIEW_CLASS}`)) {
-            const preview = document.createElement('div');
-            preview.className = PREVIEW_CLASS;
-            preview.style.display = 'none';
-            thin.after(preview);
-        }
-
-        buildFold(entry);
-    }
-
-    function decorate() {
-        if (decorating || destroyed || !isEnabled()) return;
-        const popup = $popup();
-        if (!popup) return;
-        decorating = true;
+        if (!ctx || !name || typeof ctx.loadWorldInfo !== 'function') { bookData = null; return; }
         try {
-            popup.classList.add('applecore-wi-on');
-            $drawer()?.classList.add('applecore-wi-on');
-            popup.querySelectorAll('#world_popup_entries_list > .world_entry').forEach(decorateEntry);
-            refreshPreviews();
-        } finally {
-            decorating = false;
+            bookData = await ctx.loadWorldInfo(name);
+        } catch {
+            bookData = null;
         }
+        if (destroyed) return;
+        renderList();
     }
 
-    const needsDecorate = () => {
-        const popup = $popup();
-        if (!popup || destroyed) return false;
-        if (!popup.classList.contains('applecore-wi-on')) return !!popup.querySelector('#world_popup_entries_list');
-        const foldTargets = ['input[name="group"]', 'select[name="characterFilter"]', '[name="WIEntryBottomControls"]', '[name="perEntryOverridesBlock"]'];
-        return [...popup.querySelectorAll('#world_popup_entries_list > .world_entry')].some(e =>
-            !e.querySelector(`.${PILL_CLASS}`)
-            // 表单已建出来但折叠还没建/位置组还没搬，也要补装饰
-            || (e.querySelector('.world_entry_edit') && (!e.querySelector(`.${FOLD_CLASS}`) || !!e.querySelector('.inline-drawer-header .WIEnteryHeaderControls')))
-            // 表单是分段异步建完的：晚到的块落在折叠外面的，要补搬
-            || foldTargets.some(sel => {
-                const el = e.querySelector(sel);
-                return el && !el.closest(`.${FOLD_CLASS}`);
-            }));
-    };
+    function entries() {
+        if (!bookData?.entries) return [];
+        const list = Object.values(bookData.entries);
+        if (sortMode === 'title') list.sort((a, b) => String(a.comment || '').localeCompare(String(b.comment || '')) || (a.uid - b.uid));
+        else if (sortMode === 'uid') list.sort((a, b) => a.uid - b.uid);
+        else list.sort((a, b) => ((a.order ?? 100) - (b.order ?? 100)) || (a.uid - b.uid));
+        return list;
+    }
 
-    // 表单是点开条目后异步懒建的：观察者之外，点开/收起后再补几次扫，
-    // 专门把「表单已出现但折叠还没建/块晚到」的条目补上（buildFold 幂等）
-    function sweepForms() {
-        if (destroyed || !isEnabled()) return;
-        document.querySelectorAll('#world_popup_entries_list > .world_entry').forEach(entry => {
-            if (entry.querySelector('.world_entry_edit')) buildFold(entry);
+    function entryByUid(uid) {
+        return bookData?.entries?.[String(uid)] ?? bookData?.entries?.[uid] ?? null;
+    }
+
+    function scheduleSave() {
+        if (saveTimer) clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => { saveTimer = null; void saveNow(); }, 600);
+    }
+
+    async function saveNow() {
+        if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+        const ctx = getCtx();
+        if (!ctx || !bookName || !bookData || typeof ctx.saveWorldInfo !== 'function') return;
+        selfSaveAt = Date.now();
+        try {
+            await ctx.saveWorldInfo(bookName, bookData, true);
+        } catch { /* 保存失败不打断编辑，下一次改动会再存 */ }
+        selfSaveAt = Date.now();
+    }
+
+    // ---------- 渲染：工具条 + 卡片列表 ----------
+
+    function renderShell() {
+        container.innerHTML = `
+        <div class="acwi-toolbar">
+            <input type="search" class="text_pole acwi-search" placeholder="搜索标题 / 关键字 / 正文…" value="${esc(searchText)}">
+            <select class="text_pole acwi-sort">
+                <option value="order" ${sortMode === 'order' ? 'selected' : ''}>按优先级</option>
+                <option value="title" ${sortMode === 'title' ? 'selected' : ''}>按标题</option>
+                <option value="uid" ${sortMode === 'uid' ? 'selected' : ''}>按 UID</option>
+            </select>
+            <button type="button" class="acwi-new">＋ 新条目</button>
+        </div>
+        <div class="acwi-list"></div>`;
+        container.querySelector('.acwi-search').addEventListener('input', (e) => {
+            searchText = e.target.value;
+            renderList(false);
         });
-        fillPreviews();
+        container.querySelector('.acwi-sort').addEventListener('change', (e) => {
+            sortMode = e.target.value;
+            renderList();
+        });
+        container.querySelector('.acwi-new').addEventListener('click', () => void createEntry());
     }
 
-    function onToggleSweep(event) {
-        if (!event.target.closest?.('.world_entry .inline-drawer-toggle')) return;
-        setTimeout(sweepForms, 350);
-        setTimeout(sweepForms, 900);
-        setTimeout(sweepForms, 1600);
-        setTimeout(sweepForms, 2500);
+    function matchesSearch(entry) {
+        if (!searchText.trim()) return true;
+        const q = searchText.trim().toLowerCase();
+        return String(entry.comment || '').toLowerCase().includes(q)
+            || (entry.key ?? []).join(',').toLowerCase().includes(q)
+            || String(entry.content || '').toLowerCase().includes(q);
     }
 
-    let observerTimer = null;
-    const observer = new MutationObserver(() => {
-        if (decorating || destroyed) return;
-        // 装饰无状态、幂等，原生重渲染后在绘制前同步补上，不等防抖（预设闪烁的教训）
-        if (needsDecorate()) {
-            decorate();
+    function renderList(rebuildShell = true) {
+        if (!container) return;
+        if (rebuildShell || !container.querySelector('.acwi-list')) renderShell();
+        const listEl = container.querySelector('.acwi-list');
+        if (!bookName) {
+            listEl.innerHTML = '<div class="acwi-empty">先在上面选一本世界书</div>';
             return;
         }
-        clearTimeout(observerTimer);
-        observerTimer = setTimeout(() => { if (needsDecorate()) decorate(); }, 60);
-    });
-
-    // 世界书被保存后预览数据过期，清缓存重拉
-    const ctx = getCtx();
-    const onWorldInfoUpdated = () => {
-        bookCache = { name: currentBookName(), entries: null, promise: null };
-        refreshPreviews();
-    };
-    try {
-        if (ctx?.eventSource && ctx.eventTypes?.WORLDINFO_UPDATED) {
-            ctx.eventSource.on(ctx.eventTypes.WORLDINFO_UPDATED, onWorldInfoUpdated);
+        if (!bookData) {
+            listEl.innerHTML = '<div class="acwi-empty">这本书读不出来（原生接口没给数据）</div>';
+            return;
         }
-    } catch { /* 事件拿不到就算了，预览靠换书/重渲染刷新 */ }
+        const list = entries().filter(matchesSearch);
+        if (!list.length) {
+            listEl.innerHTML = `<div class="acwi-empty">${searchText ? '没有匹配的条目' : '这本书还没有条目，点「＋ 新条目」建一个'}</div>`;
+            return;
+        }
+        listEl.innerHTML = list.map(cardHtml).join('');
+    }
+
+    function cardHtml(entry) {
+        const state = stateOf(entry);
+        const preview = String(entry.content || '').split('\n').map(s => s.trim()).find(s => s.length > 0) || '';
+        const open = expandedUid === entry.uid;
+        return `
+        <article class="acwi-card ${entry.disable ? 'is-disabled' : ''} ${open ? 'is-open' : ''}" data-uid="${entry.uid}">
+            <div class="acwi-head">
+                <button type="button" class="acwi-switch" role="switch" aria-checked="${entry.disable ? 'false' : 'true'}" title="条目开关"></button>
+                <button type="button" class="acwi-pill" data-state="${state}"><span class="acwi-dot ${STATES[state].dot}"></span>${STATES[state].label}</button>
+                <span class="acwi-badge">${esc(badgeText(entry))}</span>
+                <span class="acwi-chev">${open ? '⌃' : '⌄'}</span>
+            </div>
+            <div class="acwi-title">${esc(entry.comment || '（无标题）')}</div>
+            ${preview ? `<div class="acwi-preview">${esc(preview)}</div>` : ''}
+            ${open ? '<div class="acwi-body"></div>' : ''}
+        </article>`;
+    }
+
+    function refreshCard(uid) {
+        const entry = entryByUid(uid);
+        const card = container?.querySelector(`.acwi-card[data-uid="${uid}"]`);
+        if (!entry || !card) { renderList(); return; }
+        const open = expandedUid === uid;
+        const tmp = document.createElement('div');
+        tmp.innerHTML = cardHtml(entry);
+        const fresh = tmp.firstElementChild;
+        if (open) {
+            // 展开中的卡只换头三行，编辑器机身原样保留（CM 还挂在里面）
+            card.querySelector('.acwi-head').replaceWith(fresh.querySelector('.acwi-head'));
+            card.querySelector('.acwi-title').replaceWith(fresh.querySelector('.acwi-title'));
+            const oldPreview = card.querySelector('.acwi-preview');
+            const newPreview = fresh.querySelector('.acwi-preview');
+            if (oldPreview && newPreview) oldPreview.replaceWith(newPreview);
+            else if (oldPreview) oldPreview.remove();
+            card.classList.toggle('is-disabled', !!entry.disable);
+        } else {
+            card.replaceWith(fresh);
+        }
+    }
+
+    // ---------- 编辑器（展开区） ----------
+
+    function fieldRow(label, inner) {
+        return `<label class="acwi-field"><small>${label}</small>${inner}</label>`;
+    }
+    const numVal = (v) => (v == null ? '' : String(v));
+    const parseNum = (s, nullable) => {
+        const t = String(s).trim();
+        if (t === '') return nullable ? null : 0;
+        const n = Number(t);
+        return Number.isFinite(n) ? n : (nullable ? null : 0);
+    };
+    const triVal = (v) => (v == null ? '' : v ? '1' : '0');
+    const triOptions = (v) => `
+        <option value="" ${v == null ? 'selected' : ''}>跟随全局</option>
+        <option value="1" ${v === true ? 'selected' : ''}>开</option>
+        <option value="0" ${v === false ? 'selected' : ''}>关</option>`;
+    const parseTri = (s) => (s === '' ? null : s === '1');
+
+    function buildEditor(card, entry) {
+        const body = card.querySelector('.acwi-body');
+        if (!body) return;
+        const cf = entry.characterFilter ?? {};
+        const cfNames = cf.names ?? entry.characterFilterNames ?? [];
+        const cfTags = cf.tags ?? entry.characterFilterTags ?? [];
+        const cfExclude = cf.isExclude ?? entry.characterFilterExclude ?? false;
+        body.innerHTML = `
+        ${fieldRow('条目标题 / 备注', `<input type="text" class="text_pole acwi-f" data-f="comment" value="${esc(entry.comment || '')}" placeholder="条目标题 / 备注">`)}
+        <div class="acwi-field"><small>触发方式</small>
+            <div class="acwi-seg">${Object.entries(STATES).map(([v, s]) => `<button type="button" data-state="${v}" class="${stateOf(entry) === v ? 'is-active' : ''}"><span class="acwi-dot ${s.dot}"></span>${s.label}</button>`).join('')}</div>
+        </div>
+        ${fieldRow('主要关键字（逗号分隔）', `<textarea class="text_pole acwi-f acwi-keys" data-f="key" rows="2" placeholder="逗号分隔列表">${esc((entry.key ?? []).join(', '))}</textarea>`)}
+        ${fieldRow('逻辑', `<select class="text_pole acwi-f" data-f="selectiveLogic">${LOGICS.map(([v, l]) => `<option value="${v}" ${Number(entry.selectiveLogic ?? 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
+        ${fieldRow('可选过滤器（逗号分隔，可留空）', `<textarea class="text_pole acwi-f acwi-keys" data-f="keysecondary" rows="2" placeholder="逗号分隔列表（如果为空则忽略）">${esc((entry.keysecondary ?? []).join(', '))}</textarea>`)}
+        <div class="acwi-field"><small>条目正文 <span class="acwi-count">${String(entry.content || '').length} 字符 · UID #${entry.uid}</span></small>
+            <textarea class="text_pole acwi-content" data-f="content" rows="6">${esc(entry.content || '')}</textarea>
+        </div>
+        <div class="acwi-fold">
+            <button type="button" class="acwi-fold-head"><span>其他设置</span><span class="acwi-fold-chev">⌄</span></button>
+            <div class="acwi-fold-body">
+                ${fieldRow('位置', `<select class="text_pole acwi-f" data-f="position">${POSITIONS.map(([v, l]) => `<option value="${v}" ${Number(entry.position ?? 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
+                <div class="acwi-grid2">
+                    ${fieldRow('深度（位置为 @D 时）', `<input type="number" class="text_pole acwi-f" data-f="depth" value="${numVal(entry.depth ?? 4)}">`)}
+                    ${fieldRow('角色（位置为 @D 时）', `<select class="text_pole acwi-f" data-f="role">${ROLES.map(([v, l]) => `<option value="${v}" ${Number(entry.role ?? 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
+                    ${fieldRow('顺序 / 优先级', `<input type="number" class="text_pole acwi-f" data-f="order" value="${numVal(entry.order ?? 100)}">`)}
+                    ${fieldRow('触发概率 %', `<input type="number" class="text_pole acwi-f" data-f="probability" value="${numVal(entry.probability ?? 100)}">`)}
+                    ${fieldRow('扫描深度（空=全局）', `<input type="number" class="text_pole acwi-f" data-f="scanDepth" value="${numVal(entry.scanDepth)}" placeholder="全局">`)}
+                    ${fieldRow('组权重', `<input type="number" class="text_pole acwi-f" data-f="groupWeight" value="${numVal(entry.groupWeight ?? 100)}">`)}
+                    ${fieldRow('黏性（空=关）', `<input type="number" class="text_pole acwi-f" data-f="sticky" value="${numVal(entry.sticky)}" placeholder="关">`)}
+                    ${fieldRow('冷却（空=关）', `<input type="number" class="text_pole acwi-f" data-f="cooldown" value="${numVal(entry.cooldown)}" placeholder="关">`)}
+                    ${fieldRow('延迟（空=关）', `<input type="number" class="text_pole acwi-f" data-f="delay" value="${numVal(entry.delay)}" placeholder="关">`)}
+                    ${fieldRow('递归层级', `<input type="number" class="text_pole acwi-f" data-f="delayUntilRecursion" value="${numVal(entry.delayUntilRecursion ?? 0)}">`)}
+                </div>
+                ${fieldRow('包含组（同组只激活一个）', `<input type="text" class="text_pole acwi-f" data-f="group" value="${esc(entry.group || '')}" placeholder="只有一个带有相同标签的条目将被激活">`)}
+                ${fieldRow('Outlet 名称', `<input type="text" class="text_pole acwi-f" data-f="outletName" value="${esc(entry.outletName || '')}">`)}
+                ${fieldRow('自动化 ID', `<input type="text" class="text_pole acwi-f" data-f="automationId" value="${esc(entry.automationId || '')}">`)}
+                <div class="acwi-grid2">
+                    ${fieldRow('大小写敏感', `<select class="text_pole acwi-f" data-f="caseSensitive">${triOptions(entry.caseSensitive)}</select>`)}
+                    ${fieldRow('匹配整词', `<select class="text_pole acwi-f" data-f="matchWholeWords">${triOptions(entry.matchWholeWords)}</select>`)}
+                    ${fieldRow('组评分', `<select class="text_pole acwi-f" data-f="useGroupScoring">${triOptions(entry.useGroupScoring)}</select>`)}
+                </div>
+                <div class="acwi-checks">
+                    ${[['useProbability', '使用概率'], ['selective', '选择性'], ['addMemo', '备忘录模式'], ['ignoreBudget', '忽略预算'],
+                       ['groupOverride', '组内确定优先级'], ['excludeRecursion', '不被递归触发'], ['preventRecursion', '阻止递归触发']]
+                        .map(([f, l]) => `<label class="acwi-check"><input type="checkbox" class="acwi-f" data-f="${f}" ${entry[f] ? 'checked' : ''}> ${l}</label>`).join('')}
+                </div>
+                <div class="acwi-field"><small>附加匹配来源</small>
+                    <div class="acwi-checks">
+                    ${[['matchPersonaDescription', '用户设定'], ['matchCharacterDescription', '角色描述'], ['matchCharacterPersonality', '角色性格'],
+                       ['matchCharacterDepthPrompt', '角色深度提示'], ['matchScenario', '场景'], ['matchCreatorNotes', '创作者笔记']]
+                        .map(([f, l]) => `<label class="acwi-check"><input type="checkbox" class="acwi-f" data-f="${f}" ${entry[f] ? 'checked' : ''}> ${l}</label>`).join('')}
+                    </div>
+                </div>
+                ${fieldRow('绑定到角色或标签·名称（逗号分隔）', `<input type="text" class="text_pole acwi-f" data-f="cfNames" value="${esc(cfNames.join(', '))}">`)}
+                ${fieldRow('绑定到角色或标签·标签（逗号分隔）', `<input type="text" class="text_pole acwi-f" data-f="cfTags" value="${esc(cfTags.join(', '))}">`)}
+                <label class="acwi-check"><input type="checkbox" class="acwi-f" data-f="cfExclude" ${cfExclude ? 'checked' : ''}> 排除（绑定名单之外才触发）</label>
+                <div class="acwi-field"><small>筛选生成触发器</small>
+                    <div class="acwi-checks">
+                    ${TRIGGERS.map(([v, l]) => `<label class="acwi-check"><input type="checkbox" class="acwi-trg" value="${v}" ${(entry.triggers ?? []).includes(v) ? 'checked' : ''}> ${l}</label>`).join('')}
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="acwi-foot">
+            <span>条目 UID #${entry.uid}</span>
+            <span class="acwi-foot-btns">
+                <button type="button" class="acwi-dup">复制条目</button>
+                <button type="button" class="acwi-del">删除条目</button>
+            </span>
+        </div>`;
+
+        // —— 字段回写：改哪项存哪项，防抖整本保存 ——
+        const onField = (e) => {
+            const el = e.target.closest('.acwi-f');
+            if (!el) return;
+            const f = el.dataset.f;
+            const v = el.type === 'checkbox' ? el.checked : el.value;
+            switch (f) {
+                case 'comment': entry.comment = v; refreshCard(entry.uid); break;
+                case 'key': entry.key = splitKeys(v); break;
+                case 'keysecondary': entry.keysecondary = splitKeys(v); break;
+                case 'selectiveLogic': case 'position': case 'role': entry[f] = Number(v); refreshCard(entry.uid); break;
+                case 'depth': case 'order': case 'probability': case 'groupWeight': case 'delayUntilRecursion':
+                    entry[f] = parseNum(v, false); if (f !== 'probability') refreshCard(entry.uid); break;
+                case 'scanDepth': case 'sticky': case 'cooldown': case 'delay':
+                    entry[f] = parseNum(v, true); break;
+                case 'caseSensitive': case 'matchWholeWords': case 'useGroupScoring':
+                    entry[f] = parseTri(v); break;
+                case 'group': case 'outletName': case 'automationId': entry[f] = v; break;
+                case 'cfNames': case 'cfTags': {
+                    const cur = entry.characterFilter ?? (entry.characterFilter = { isExclude: false, names: [], tags: [] });
+                    if (f === 'cfNames') { cur.names = splitKeys(v); entry.characterFilterNames = cur.names; }
+                    else { cur.tags = splitKeys(v); entry.characterFilterTags = cur.tags; }
+                    break;
+                }
+                case 'cfExclude': {
+                    const cur = entry.characterFilter ?? (entry.characterFilter = { isExclude: false, names: [], tags: [] });
+                    cur.isExclude = v; entry.characterFilterExclude = v;
+                    break;
+                }
+                default: entry[f] = v; // 其余都是布尔勾选
+            }
+            scheduleSave();
+        };
+        body.addEventListener('input', onField);
+        body.addEventListener('change', onField);
+
+        // 触发方式分段钮
+        body.querySelector('.acwi-seg').addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-state]');
+            if (!btn) return;
+            setState(entry, btn.dataset.state);
+            body.querySelectorAll('.acwi-seg button').forEach(b => b.classList.toggle('is-active', b.dataset.state === btn.dataset.state));
+            refreshCard(entry.uid);
+            scheduleSave();
+        });
+
+        // 折叠开关（纯本地显隐）
+        const fold = body.querySelector('.acwi-fold');
+        fold.querySelector('.acwi-fold-head').addEventListener('click', () => {
+            fold.classList.toggle('is-open');
+            fold.querySelector('.acwi-fold-chev').textContent = fold.classList.contains('is-open') ? '⌃' : '⌄';
+        });
+
+        // 复制 / 删除（两步确认）
+        body.querySelector('.acwi-dup').addEventListener('click', () => void duplicateEntry(entry.uid));
+        const delBtn = body.querySelector('.acwi-del');
+        delBtn.addEventListener('click', () => {
+            if (delBtn.dataset.armed) { void deleteEntry(entry.uid); return; }
+            delBtn.dataset.armed = '1';
+            delBtn.textContent = '再点一次确认删除';
+            delBtn.classList.add('is-armed');
+            setTimeout(() => { delete delBtn.dataset.armed; delBtn.textContent = '删除条目'; delBtn.classList.remove('is-armed'); }, 2500);
+        });
+
+        // 正文编辑器：挂我们自己的 CodeMirror（macro 高亮），写回走句柄取值
+        const textarea = body.querySelector('.acwi-content');
+        mountEditor(textarea, {
+            language: 'macro',
+            sync: 'silent',
+            onChange: () => {
+                if (cm) entry.content = cm.getValue();
+                const count = body.querySelector('.acwi-count');
+                if (count) count.textContent = `${String(entry.content || '').length} 字符 · UID #${entry.uid}`;
+                scheduleSave();
+            },
+        }).then((handle) => {
+            if (destroyed || expandedUid !== entry.uid) { handle?.destroy?.(); return; }
+            cm = handle;
+        }).catch(() => { /* CM 挂不上就用原生 textarea，input 事件照样回写 */ });
+        textarea.addEventListener('input', () => { entry.content = textarea.value; scheduleSave(); });
+    }
+
+    function setState(entry, state) {
+        entry.constant = state === 'constant';
+        entry.vectorized = state === 'vectorized';
+    }
+
+    // ---------- 展开 / 收起 ----------
+
+    async function collapse() {
+        if (expandedUid == null) return;
+        const entry = entryByUid(expandedUid);
+        if (cm && entry) {
+            try { entry.content = cm.getValue(); } catch { /* 已销毁就用 textarea 的值 */ }
+        }
+        if (cm) { try { cm.destroy(); } catch { /* ignore */ } cm = null; }
+        expandedUid = null;
+        await saveNow();
+        renderList();
+    }
+
+    async function expand(uid) {
+        if (expandedUid === uid) { await collapse(); return; }
+        await collapse();
+        expandedUid = uid;
+        renderList();
+        const card = container.querySelector(`.acwi-card[data-uid="${uid}"]`);
+        const entry = entryByUid(uid);
+        if (card && entry) {
+            buildEditor(card, entry);
+            card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+    }
+
+    // ---------- 增删改 ----------
+
+    async function createEntry() {
+        if (!bookData) return;
+        const uids = Object.keys(bookData.entries ?? {}).map(Number).filter(Number.isFinite);
+        const uid = uids.length ? Math.max(...uids) + 1 : 0;
+        const entry = defaultEntry(uid);
+        entry.comment = '新条目';
+        (bookData.entries ??= {})[String(uid)] = entry;
+        await saveNow();
+        expandedUid = uid;
+        renderList();
+        const card = container.querySelector(`.acwi-card[data-uid="${uid}"]`);
+        if (card) buildEditor(card, entry);
+    }
+
+    async function duplicateEntry(uid) {
+        const src = entryByUid(uid);
+        if (!src || !bookData) return;
+        const uids = Object.keys(bookData.entries).map(Number).filter(Number.isFinite);
+        const newUid = uids.length ? Math.max(...uids) + 1 : 0;
+        const copy = structuredClone(src);
+        copy.uid = newUid;
+        bookData.entries[String(newUid)] = copy;
+        await saveNow();
+        expandedUid = newUid;
+        renderList();
+        const card = container.querySelector(`.acwi-card[data-uid="${newUid}"]`);
+        if (card) buildEditor(card, copy);
+    }
+
+    async function deleteEntry(uid) {
+        if (!bookData?.entries) return;
+        if (cm) { try { cm.destroy(); } catch { /* ignore */ } cm = null; }
+        if (expandedUid === uid) expandedUid = null;
+        delete bookData.entries[String(uid)];
+        delete bookData.entries[uid];
+        await saveNow();
+        renderList();
+    }
 
     // ---------- 事件 ----------
 
-    // 胶囊点击挂捕获阶段：条目头本身是抽屉开关，必须在事件到达条目头之前拦下
-    // （原生 select 自己也是 stopPropagation 的）
-    function onPillClick(event) {
-        const pill = event.target.closest?.(`.${PILL_CLASS}`);
-        if (!pill) {
-            if (!event.target.closest?.(`#${MENU_ID}`)) closeMenu();
+    function onContainerClick(e) {
+        const card = e.target.closest('.acwi-card');
+        if (!card) return;
+        const uid = Number(card.dataset.uid);
+        const entry = entryByUid(uid);
+        if (!entry) return;
+        if (e.target.closest('.acwi-switch')) {
+            e.stopPropagation();
+            entry.disable = !entry.disable;
+            refreshCard(uid);
+            scheduleSave();
             return;
         }
-        event.stopPropagation();
-        event.preventDefault();
-        const entry = pill.closest('.world_entry');
-        const select = entrySelect(entry);
-        if (!select) return;
-        const state = stateOf(select);
-        if (state === 'vectorized') {
-            openMenu(pill, select);
+        if (e.target.closest('.acwi-pill')) {
+            e.stopPropagation();
+            const state = stateOf(entry);
+            if (state === 'vectorized') { void expand(uid); return; } // 向量态不许胶囊偷偷改，去编辑器里选
+            setState(entry, state === 'constant' ? 'normal' : 'constant');
+            refreshCard(uid);
+            scheduleSave();
             return;
         }
-        closeMenu();
-        setState(select, CYCLE[state]);
-        syncPill(pill, select);
+        // 点在编辑区里不触发收起；只有点头部/标题/预览才切换
+        if (e.target.closest('.acwi-body')) return;
+        if (e.target.closest('.acwi-head, .acwi-title, .acwi-preview')) void expand(uid);
     }
 
-    // 原生侧改了条目里的任何控件（状态/位置/深度），胶囊与徽章跟着变
-    function onEntrySync(event) {
-        const el = event.target;
-        if (!el.closest?.('.world_entry')) return;
-        const entry = el.closest('.world_entry');
-        const select = entrySelect(entry);
-        const pill = entry.querySelector(`.${PILL_CLASS}`);
-        if (select && pill) syncPill(pill, select);
-        syncBadge(entry);
-        syncModeSeg(entry);
-        // 表单里的标题字段跟条目头标题保持一致（在表单里改的除外，那个正聚焦着）
-        const titleInput = entry.querySelector(`.${TITLE_CLASS} input`);
-        const comment = entry.querySelector('textarea[name="comment"]');
-        if (titleInput && comment && document.activeElement !== titleInput) titleInput.value = comment.value;
+    function onBookSelectChange(e) {
+        if (e.target?.id !== 'world_editor_select') return;
+        void switchBook(e.target.value || '');
     }
 
-    // 折叠头点击：只切换折叠自身，不惊动条目抽屉
-    function onFoldClick(event) {
-        const head = event.target.closest?.('.applecore-wi-fold-head');
-        if (!head) return;
-        event.stopPropagation();
-        head.closest(`.${FOLD_CLASS}`)?.classList.toggle('is-open');
+    async function switchBook(name) {
+        await saveNow(); // 先把旧书的未存改动落盘（bookData 还是旧书的）
+        if (cm) { try { cm.destroy(); } catch { /* ignore */ } cm = null; }
+        expandedUid = null;
+        bookName = name;
+        bookData = null;
+        renderList();
+        if (name) await loadBook(name);
     }
 
-    document.addEventListener('click', onPillClick, true);
-    document.addEventListener('click', onFoldClick);
-    document.addEventListener('click', onToggleSweep);
-    document.addEventListener('change', onEntrySync, true);
-    document.addEventListener('input', onEntrySync, true);
+    function onWorldInfoUpdated() {
+        if (Date.now() - selfSaveAt < 2000) return; // 自己存的，别回头重渲染
+        if (expandedUid != null) return; // 正在编辑，别把编辑器冲掉
+        const name = selectedBook();
+        if (name && name !== bookName) { void switchBook(name); return; }
+        if (name) void loadBook(name);
+    }
+
+    // ---------- 挂载 ----------
+
+    function ensureMounted() {
+        if (destroyed || !isEnabled()) return false;
+        const popup = document.querySelector('#world_popup');
+        const list = document.querySelector('#world_popup_entries_list');
+        if (!popup || !list) return false;
+        popup.classList.add('applecore-wi2-on');
+        document.querySelector('#WorldInfo')?.classList.add('applecore-wi2-on');
+        if (!container || !container.isConnected) {
+            container = document.createElement('div');
+            container.className = 'acwi';
+            container.addEventListener('click', onContainerClick);
+            list.after(container);
+            renderShell();
+            const name = selectedBook();
+            if (name && name !== bookName) { bookName = name; void loadBook(name); }
+            else renderList();
+        }
+        return true;
+    }
+
+    const observer = new MutationObserver(() => { ensureMounted(); });
     observer.observe(document.body, { childList: true, subtree: true });
-    decorate();
+    ensureMounted();
+    document.addEventListener('change', onBookSelectChange, true);
+    if (ctx0?.eventSource && ctx0?.eventTypes?.WORLDINFO_UPDATED) {
+        ctx0.eventSource.on(ctx0.eventTypes.WORLDINFO_UPDATED, onWorldInfoUpdated);
+    }
+    // 慢轮询兜底：书被改名/删除等没有 change 事件的切换，3 秒内跟上
+    pollTimer = setInterval(() => {
+        if (destroyed || !isEnabled() || !container?.isConnected) return;
+        const name = selectedBook();
+        if (name && name !== bookName && expandedUid == null) void switchBook(name);
+    }, 3000);
 
     return function destroy() {
         destroyed = true;
         observer.disconnect();
-        clearTimeout(observerTimer);
-        document.removeEventListener('click', onPillClick, true);
-        document.removeEventListener('click', onFoldClick);
-        document.removeEventListener('click', onToggleSweep);
-        document.removeEventListener('change', onEntrySync, true);
-        document.removeEventListener('input', onEntrySync, true);
-        try {
-            if (ctx?.eventSource && ctx.eventTypes?.WORLDINFO_UPDATED) {
-                ctx.eventSource.removeListener?.(ctx.eventTypes.WORLDINFO_UPDATED, onWorldInfoUpdated);
-            }
-        } catch { /* ignore */ }
-        closeMenu();
-        $popup()?.classList.remove('applecore-wi-on');
-        $drawer()?.classList.remove('applecore-wi-on');
-        document.querySelectorAll(`.${PILL_CLASS}, .${BADGE_CLASS}, .${PREVIEW_CLASS}`).forEach(el => el.remove());
-        // 折叠不拆：模块关掉后原生重渲染会自然恢复原布局，折叠里的控件仍在条目内可用
+        if (pollTimer) clearInterval(pollTimer);
+        if (saveTimer) clearTimeout(saveTimer);
+        document.removeEventListener('change', onBookSelectChange, true);
+        if (ctx0?.eventSource && ctx0?.eventTypes?.WORLDINFO_UPDATED) {
+            ctx0.eventSource.removeListener?.(ctx0.eventTypes.WORLDINFO_UPDATED, onWorldInfoUpdated);
+        }
+        if (cm) { try { cm.destroy(); } catch { /* ignore */ } cm = null; }
+        container?.remove();
+        container = null;
+        document.querySelector('#world_popup')?.classList.remove('applecore-wi2-on');
+        document.querySelector('#WorldInfo')?.classList.remove('applecore-wi2-on');
     };
 }

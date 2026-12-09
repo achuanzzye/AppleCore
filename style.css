@@ -1220,282 +1220,147 @@
     color: #fff !important;
 }
 
-/* ================= 世界书界面（worldbook-ui） =================
-   作用域只在 .applecore-wi-on 下（JS 给 #WorldInfo 与 #world_popup 加类）：
-   模块关掉类一摘，全部还原原生。排版学 st-mate（卡片分层、收起态只给
-   开关+状态+标题+预览），配色全走酒馆主题变量贴原生（百宝箱的路子）。
-   全页控件统一 34px 高，治「框框高度都不一样」。 */
 
-/* —— 兜底：不横滚 —— */
-#world_popup.applecore-wi-on,
-#world_popup.applecore-wi-on #world_popup_entries_list {
-    overflow-x: hidden;
-}
-#world_popup.applecore-wi-on > hr {
-    opacity: 0.25;
-    margin: 4px 0 10px;
+/* ================= 世界书界面（worldbook-ui，重写版） =================
+   不再装饰原生条目：原生列表/分页/搜索/排序藏起来，条目区换成自绘的
+   卡片 + 编辑器（排版照 st-mate 的图），数据走 loadWorldInfo/saveWorldInfo。
+   作用域：#world_popup.applecore-wi2-on（JS 加类），模块关掉即还原原生。 */
+
+/* —— 藏起原生条目区（书的选择/新建/导入导出那一行保留原生） —— */
+#world_popup.applecore-wi2-on #world_popup_entries_list,
+#world_popup.applecore-wi2-on #world_info_pagination,
+#world_popup.applecore-wi2-on #world_info_search,
+#world_popup.applecore-wi2-on #world_info_sort_order,
+#world_popup.applecore-wi2-on #OpenAllWIEntries,
+#world_popup.applecore-wi2-on #CloseAllWIEntries,
+#world_popup.applecore-wi2-on #world_apply_current_sorting,
+#world_popup.applecore-wi2-on #world_popup_new {
+    display: none !important;
 }
 
-/* —— 全页控件统一规格：34px 高、8px 圆角、同款边框 —— */
-#WorldInfo.applecore-wi-on input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
-#WorldInfo.applecore-wi-on select {
-    height: 34px;
-    min-height: 34px;
-    box-sizing: border-box;
-}
-#WorldInfo.applecore-wi-on textarea {
-    border-radius: 8px;
-    box-sizing: border-box;
-}
-#WorldInfo.applecore-wi-on .select2-container .select2-selection--single {
-    height: 34px;
-    display: flex;
-    align-items: center;
-    border-radius: 8px;
-}
-#WorldInfo.applecore-wi-on .select2-container .select2-selection--multiple {
-    min-height: 42px;
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    row-gap: 5px;
+/* —— 原生顶部残留的统一：全域控件 34px（治高度不齐） —— */
+#WorldInfo.applecore-wi2-on .select2-selection--multiple {
+    min-height: 40px !important;
+    height: auto;
     padding: 5px 6px;
     box-sizing: border-box;
 }
-#WorldInfo.applecore-wi-on .select2-container .select2-selection__choice {
-    display: inline-flex !important;
-    flex-direction: row-reverse !important; /* × 挪到名字后面（百宝箱式） */
-    align-items: center;
-    gap: 2px;
-    height: 30px;
-    padding: 0 6px 0 10px;
-    border-radius: 6px;
-    margin-top: 0;
-    background: color-mix(in srgb, var(--SmartThemeBodyColor) 8%, transparent);
-    border: 1px solid var(--SmartThemeBorderColor);
-}
-#WorldInfo.applecore-wi-on .select2-container .select2-selection__choice__remove {
-    position: static !important;
-    background: transparent !important;
-    border: none !important;
-    color: inherit;
-    opacity: 0.55;
-    padding: 4px 5px;
-    margin: 0 -3px 0 0;
-    font-size: 1.15em;
-    line-height: 1;
-}
-/* 内联搜索框：原生给它画了个胶囊轮廓，看着像多了个空容器——去框，只留输入能力 */
-#WorldInfo.applecore-wi-on .select2-search--inline .select2-search__field {
-    border: none !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    outline: none !important;
-    height: 28px;
-    margin: 0;
-    padding: 0 2px;
-}
-/* 清空全部的 ×：放大点击区 */
-#WorldInfo.applecore-wi-on .select2-container .select2-selection__clear {
-    font-size: 1.25em;
-    padding: 4px 8px;
-}
-#world_popup.applecore-wi-on .menu_button {
-    height: 34px;
-    min-width: 34px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0 6px;
-    border-radius: 8px;
-    box-sizing: border-box;
-    flex: none;
-}
-#world_popup.applecore-wi-on #world_create_button {
-    width: auto;
-    padding: 0 12px;
-    gap: 6px;
-}
-
-/* —— 工具栏两行：统一间距，搜索/书名可伸缩 —— */
-#world_popup.applecore-wi-on > .flex-container {
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-bottom: 8px;
-}
-/* 编辑书选择器独占第一行（百宝箱式），创建行跟在后面 */
-#world_popup.applecore-wi-on #world_editor_select {
-    order: -1;
-    flex: 1 1 100%;
-    min-width: 0;
-}
-#world_popup.applecore-wi-on > .flex-container > .select2-container {
-    order: -1;
-    flex: 1 1 100%;
-    min-width: 0;
-    width: auto !important;
-}
-/* 搜索与排序各占一行（百宝箱移动端排法），分页独占一行靠右 */
-#world_popup.applecore-wi-on #world_info_search {
-    flex: 1 1 100%;
-    min-width: 0;
-}
-#world_popup.applecore-wi-on #world_info_sort_order {
-    flex: 1 1 100%;
-    min-width: 0;
-}
-
-/* 分页：与工具栏同高同款 */
-#world_popup.applecore-wi-on #world_info_pagination {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 6px;
-    flex: 1 1 100%;
-    margin-left: auto;
-}
-#world_popup.applecore-wi-on #world_info_pagination ul {
-    display: flex;
-    gap: 6px;
+#WorldInfo.applecore-wi2-on .select2-selection--multiple .select2-selection__rendered {
     margin: 0;
     padding: 0;
-    list-style: none;
 }
-#world_popup.applecore-wi-on #world_info_pagination li > a,
-#world_popup.applecore-wi-on #world_info_pagination li > span {
-    min-width: 34px;
-    height: 34px;
-    display: inline-flex;
+#WorldInfo.applecore-wi2-on .select2-selection__choice {
+    display: inline-flex !important;
+    flex-direction: row-reverse !important;
     align-items: center;
-    justify-content: center;
-    padding: 0 8px;
-    border: 1px solid var(--SmartThemeBorderColor);
-    border-radius: 8px;
-    box-sizing: border-box;
+    height: 30px;
+    padding: 0 6px 0 10px;
+    margin: 0 5px 0 0;
 }
-#world_popup.applecore-wi-on #world_info_pagination .active > a {
-    background: color-mix(in srgb, var(--SmartThemeBodyColor) 14%, transparent);
-    font-weight: 600;
+#WorldInfo.applecore-wi2-on .select2-selection__choice__remove {
+    position: static !important;
+    padding: 4px 5px;
+    font-size: 1.15em;
+    background: transparent !important;
+    border: none !important;
+}
+#world_popup.applecore-wi2-on .menu_button {
+    min-height: 34px;
 }
 
-/* —— 列表面板（效果图：条目卡片装在一块面板里） —— */
-#world_popup.applecore-wi-on #world_popup_entries_list {
+/* —— 自绘区容器 —— */
+.acwi {
+    margin-top: 10px;
+}
+.acwi-toolbar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 10px;
+}
+.acwi-search {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 38px;
+}
+.acwi-sort {
+    flex: 0 0 auto;
+    height: 38px;
+    width: auto;
+}
+.acwi-new {
+    flex: 0 0 auto;
+    height: 38px;
+    padding: 0 14px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 9px;
+    background: var(--SmartThemeBlurTintColor);
+    color: var(--SmartThemeBodyColor);
+    font-size: 0.95em;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.acwi-list {
     border: 1px solid var(--SmartThemeBorderColor);
     border-radius: 14px;
     padding: 10px 10px 4px;
     background: color-mix(in srgb, var(--SmartThemeBodyColor) 2.5%, transparent);
 }
+.acwi-empty {
+    padding: 22px 10px;
+    text-align: center;
+    opacity: 0.6;
+    font-size: 0.92em;
+}
 
 /* —— 条目卡 —— */
-#world_popup.applecore-wi-on .world_entry {
+.acwi-card {
     border: 1px solid var(--SmartThemeBorderColor);
     border-radius: 14px;
     margin-bottom: 12px;
-    overflow: hidden;
-    background: var(--SmartThemeBlurTintColor);
-}
-#world_popup.applecore-wi-on .world_entry .inline-drawer-header {
     padding: 10px 12px;
-    flex-wrap: wrap;
-    row-gap: 8px;
+    background: var(--SmartThemeBlurTintColor);
+    overflow: hidden;
 }
-#world_popup.applecore-wi-on .world_entry .drag-handle {
-    opacity: 0.35;
-    flex: none;
+.acwi-card.is-open {
+    padding-bottom: 12px;
 }
-#world_popup.applecore-wi-on .world_entry_thin_controls {
-    flex: 1 1 100%;
-    gap: 8px;
-    min-width: 0;
-}
-/* 展开箭头挪到行尾（st-mate 式），开关与标题在前 */
-#world_popup.applecore-wi-on .world_entry_thin_controls .inline-drawer-toggle {
-    order: 9;
-    margin-left: auto;
-    opacity: 0.55;
-    flex: none;
-    align-self: center;
-}
-#world_popup.applecore-wi-on .WIEntryTitleAndStatus {
-    flex-wrap: wrap;
-    gap: 8px;
-    min-width: 0;
+.acwi-head {
+    display: flex;
     align-items: center;
+    gap: 8px;
+    cursor: pointer;
 }
-/* 标题容器整行下沉：第一行是开关+胶囊+位置标，标题独占第二行（效果图排版） */
-#world_popup.applecore-wi-on .WIEntryTitleAndStatus > .flex-container {
-    flex: 1 1 100%;
-    order: 3;
-    min-width: 0;
-}
-#world_popup.applecore-wi-on textarea[name="comment"] {
-    width: 100%;
-    min-width: 0;
-    padding: 6px 10px;
-    line-height: 1.4;
-}
-/* 标题在条目头只作展示（编辑走表单里的标题字段）：永远去框、加粗、不接点击 */
-#world_popup.applecore-wi-on #world_popup_entries_list .world_entry .WIEntryTitleAndStatus textarea[name="comment"] {
-    border: none !important;
-    background: transparent !important;
-    background-color: transparent !important;
-    box-shadow: none !important;
+.acwi-title {
+    margin-top: 7px;
     font-weight: 600;
-    pointer-events: none;
-    resize: none;
+    font-size: 1.02em;
+    line-height: 1.35;
+    cursor: pointer;
+    overflow-wrap: anywhere;
 }
-/* 展开态：条目头成一条浅色带，与表单分层（st-mate 式） */
-#world_popup.applecore-wi-on .world_entry:has(.inline-drawer-icon.up) .inline-drawer-header {
-    background: color-mix(in srgb, var(--SmartThemeBodyColor) 4%, transparent);
-    border-bottom: 1px solid var(--SmartThemeBorderColor);
+.acwi-preview {
+    margin-top: 3px;
+    font-size: 0.86em;
+    opacity: 0.55;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
 }
-/* 收起态：参数组与条目操作按钮降级藏起，展开才出现（纯 CSS，不动 DOM） */
-#world_popup.applecore-wi-on .world_entry:has(.inline-drawer-icon.down) .WIEnteryHeaderControls,
-#world_popup.applecore-wi-on .world_entry:has(.inline-drawer-icon.down) .move_entry_button,
-#world_popup.applecore-wi-on .world_entry:has(.inline-drawer-icon.down) .duplicate_entry_button,
-#world_popup.applecore-wi-on .world_entry:has(.inline-drawer-icon.down) .delete_entry_button {
-    display: none;
-}
-
-/* 启用开关画成 iOS 式拨杆（原生是 FontAwesome 图标，各主题渲染不一） */
-#world_popup.applecore-wi-on .killSwitch {
-    position: relative;
-    display: inline-block;
-    width: 44px !important;
-    height: 26px !important;
+.acwi-chev {
+    margin-left: auto;
     flex: none;
-    align-self: center;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--SmartThemeBodyColor) 25%, transparent);
-    font-size: 0;
-    transition: background 140ms ease;
-}
-#world_popup.applecore-wi-on .killSwitch::before {
-    content: none !important;
-}
-#world_popup.applecore-wi-on .killSwitch::after {
-    content: '';
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 20px;
-    height: 20px;
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--SmartThemeBorderColor);
     border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-    transition: transform 140ms ease;
+    opacity: 0.75;
 }
-#world_popup.applecore-wi-on .killSwitch.fa-toggle-on {
-    background: var(--SmartThemeQuoteColor, #34c759); /* 开态跟随主题重点色 */
-}
-#world_popup.applecore-wi-on .killSwitch.fa-toggle-on::after {
-    transform: translateX(18px);
-}
-
-/* 位置徽章（JS 贴入，读 position/depth 现算；与胶囊同行） */
-.applecore-wi-badge {
-    order: 2;
+.acwi-badge {
     flex: none;
     padding: 2px 7px;
     border: 1px solid var(--SmartThemeBorderColor);
@@ -1506,153 +1371,135 @@
     white-space: nowrap;
 }
 
-/* 正文预览（JS 贴入，收起态显示正文第一行，展开隐藏） */
-.applecore-wi-preview {
-    flex: 1 1 100%;
-    order: 8;
-    padding-left: 2px;
+/* 开关：自绘 iOS 风，开态跟随主题重点色 */
+.acwi-switch {
+    flex: none;
+    width: 44px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 25%, transparent);
+    position: relative;
+    cursor: pointer;
+    transition: background 140ms ease;
+}
+.acwi-switch::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    transition: transform 140ms ease;
+}
+.acwi-switch[aria-checked="true"] {
+    background: var(--SmartThemeQuoteColor, #34c759);
+}
+.acwi-switch[aria-checked="true"]::after {
+    transform: translateX(18px);
+}
+.acwi-card.is-disabled .acwi-title,
+.acwi-card.is-disabled .acwi-preview {
+    opacity: 0.45;
+}
+
+/* 状态胶囊 + 圆点 */
+.acwi-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--SmartThemeBodyColor);
     font-size: 0.85em;
-    line-height: 1.45;
-    opacity: 0.55;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    cursor: pointer;
 }
-#world_popup.applecore-wi-on .world_entry:has(.inline-drawer-icon.up) .applecore-wi-preview {
-    display: none;
+.acwi-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
 }
+.acwi-dot.is-constant { background: #58a6ff; }
+.acwi-dot.is-normal { background: #57ab5a; }
+.acwi-dot.is-vectorized { background: #a371f7; }
+.acwi-pill[data-state="constant"] { color: #58a6ff; border-color: color-mix(in srgb, #58a6ff 55%, transparent); background: color-mix(in srgb, #58a6ff 12%, transparent); }
+.acwi-pill[data-state="normal"] { color: #57ab5a; border-color: color-mix(in srgb, #57ab5a 55%, transparent); background: color-mix(in srgb, #57ab5a 12%, transparent); }
+.acwi-pill[data-state="vectorized"] { color: #a371f7; border-color: color-mix(in srgb, #a371f7 55%, transparent); background: color-mix(in srgb, #a371f7 12%, transparent); }
 
-/* —— 展开态：参数组整行网格化，标签在上、框等高 —— */
-#world_popup.applecore-wi-on .WIEnteryHeaderControls {
-    flex: 1 1 100%;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-#world_popup.applecore-wi-on .WIEnteryHeaderControls .world_entry_form_control {
-    flex: 1 1 0;
-    min-width: 62px;
+/* —— 编辑器 —— */
+.acwi-body {
+    margin-top: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--SmartThemeBorderColor);
     display: flex;
     flex-direction: column;
-    align-items: stretch;
-    gap: 4px;
-}
-#world_popup.applecore-wi-on .WIEnteryHeaderControls label {
-    font-size: 0.78em;
-    opacity: 0.6;
-    white-space: nowrap;
-}
-#world_popup.applecore-wi-on .WIEnteryHeaderControls select[name="position"],
-#world_popup.applecore-wi-on .WIEnteryHeaderControls input {
-    width: 100%;
-    max-width: none;
-}
-#world_popup.applecore-wi-on .move_entry_button {
-    margin-left: auto;
-}
-
-/* —— 编辑表单：分段纵排，标签统一小字，字段成组 —— */
-#world_popup.applecore-wi-on .inline-drawer-content {
-    padding: 0 12px 12px;
-}
-#world_popup.applecore-wi-on .world_entry_edit > .flex-container {
-    flex-direction: column;
-    align-items: stretch;
     gap: 12px;
 }
-#world_popup.applecore-wi-on .world_entry_edit .world_entry_form_control small:not(.displayNone) {
+.acwi-field {
     display: block;
-    text-align: left;
-    font-size: 0.78em;
-    opacity: 0.65;
-    margin-bottom: 4px;
 }
-#world_popup.applecore-wi-on .world_entry_edit input:not([type="checkbox"]):not([type="radio"]),
-#world_popup.applecore-wi-on .world_entry_edit select {
-    width: 100%;
-    max-width: 100%;
-}
-/* 关键词区：纵向分段（主词 / 逻辑 / 过滤 各占一行，学 st-mate 的字段节奏），词框等高 */
-#world_popup.applecore-wi-on [name="keywordsAndLogicBlock"] {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-    width: 100%;
-}
-#world_popup.applecore-wi-on [name="keywordsAndLogicBlock"] .world_entry_form_control {
-    min-width: 0;
-}
-#world_popup.applecore-wi-on .keyprimary .select2-selection--multiple,
-#world_popup.applecore-wi-on .keysecondary .select2-selection--multiple {
-    min-height: 88px;
-    align-items: flex-start;
-}
-#world_popup.applecore-wi-on .keyprimarytextpole,
-#world_popup.applecore-wi-on .keysecondarytextpole {
-    height: 88px;
-    min-height: 88px;
-}
-/* 覆盖项行：两列成对网格（st-mate 的成对字段式） */
-#world_popup.applecore-wi-on [name="perEntryOverridesBlock"] {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px 10px;
-    width: 100%;
-}
-#world_popup.applecore-wi-on [name="perEntryOverridesBlock"] .world_entry_form_control {
-    min-width: 0;
-}
-/* 正文：够高的编辑面 */
-#world_popup.applecore-wi-on textarea[name="content"] {
-    min-height: 150px;
-    padding: 10px;
-    line-height: 1.55;
-}
-/* 正文标题行：原生把「标题+词符+递归四项」塞在一行 space-between，窄屏会把
-   标题挤成竖排——改成标题行在上、递归四项整行在下（两列） */
-#world_popup.applecore-wi-on [name="contentAndCharFilterBlock"] .justifySpaceBetween {
-    flex-wrap: wrap;
-    row-gap: 8px;
-}
-#world_popup.applecore-wi-on [name="contentAndCharFilterBlock"] small {
-    font-size: 0.9em;
-    opacity: 1;
-}
-#world_popup.applecore-wi-on [name="contentAndCharFilterBlock"] .mdhotkey_location {
-    font-size: 1.05em;
-    font-weight: 600;
-}
-#world_popup.applecore-wi-on [name="contentAndCharFilterBlock"] label.checkbox {
-    font-size: 0.95em;
-    white-space: normal;
-}
-
-/* —— 表单里的标题字段（照效果图；条目头标题只展示） —— */
-.applecore-wi-title > small {
+.acwi-field > small {
     display: block;
     font-size: 0.78em;
     opacity: 0.65;
     margin-bottom: 4px;
 }
-.applecore-wi-title input {
+.acwi-field input[type="text"],
+.acwi-field input[type="number"],
+.acwi-field select {
     width: 100%;
     height: 38px;
     box-sizing: border-box;
 }
-
-/* —— 触发方式分段钮（表单顶部，照效果图；与状态胶囊同步） —— */
-.applecore-wi-mode > small {
-    display: block;
-    font-size: 0.78em;
-    opacity: 0.65;
-    margin-bottom: 4px;
+.acwi-field textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border-radius: 8px;
+    line-height: 1.45;
 }
-.applecore-wi-seg {
+.acwi-keys {
+    min-height: 56px;
+}
+.acwi-content {
+    min-height: 130px;
+}
+.acwi-count {
+    float: right;
+    opacity: 0.7;
+}
+.acwi-grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 12px;
+}
+.acwi-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+}
+.acwi-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.92em;
+    cursor: pointer;
+}
+
+/* 触发方式分段钮 */
+.acwi-seg {
     display: flex;
     gap: 8px;
 }
-.applecore-wi-seg button {
+.acwi-seg button {
     flex: 1 1 0;
     display: inline-flex;
     align-items: center;
@@ -1669,145 +1516,71 @@
     cursor: pointer;
     box-sizing: border-box;
 }
-.applecore-wi-seg button.is-active {
+.acwi-seg button.is-active {
     background: color-mix(in srgb, var(--SmartThemeBodyColor) 13%, transparent);
     font-weight: 600;
 }
 
-/* —— 「其他设置」折叠：展开态只露关键词 + 正文，其余全收在这里（JS 搬运） —— */
-.applecore-wi-fold {
-    margin-top: 2px;
-}
-.applecore-wi-fold-head {
+/* 其他设置折叠 */
+.acwi-fold-head {
+    width: 100%;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    width: 100%;
-    padding: 10px 12px;
+    height: 44px;
+    padding: 0 14px;
     border: 1px solid var(--SmartThemeBorderColor);
     border-radius: 10px;
     background: color-mix(in srgb, var(--SmartThemeBodyColor) 5%, transparent);
     color: var(--SmartThemeBodyColor);
-    font-size: 0.95em;
+    font-size: 0.98em;
     font-weight: 600;
     cursor: pointer;
     box-sizing: border-box;
 }
-.applecore-wi-fold-chevron {
-    opacity: 0.55;
-    transition: transform 140ms ease;
-}
-.applecore-wi-fold.is-open .applecore-wi-fold-chevron {
-    transform: rotate(180deg);
-}
-.applecore-wi-fold-body {
+.acwi-fold-body {
     display: none;
-}
-.applecore-wi-fold.is-open .applecore-wi-fold-body {
-    display: flex;
     flex-direction: column;
     gap: 12px;
     padding-top: 12px;
 }
-/* 递归四项搬进折叠后的排法：两列并排、可换行 */
-.applecore-wi-recursion {
+.acwi-fold.is-open .acwi-fold-body {
     display: flex;
-    flex-wrap: wrap;
-    gap: 8px 16px;
-}
-.applecore-wi-recursion > .flex-container {
-    flex: 1 1 140px;
-    gap: 6px;
-    min-width: 0;
-}
-#world_popup.applecore-wi-on .world_entry_edit .select2-container {
-    max-width: 100%;
 }
 
-/* —— 状态胶囊（圆点 + 人话标签，按状态染淡色，学 st-mate） —— */
-.applecore-wi-pill {
-    order: 1;
-    display: inline-flex;
+/* 底部：UID + 复制/删除 */
+.acwi-foot {
+    display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 3px 10px;
-    border: 1px solid var(--SmartThemeBorderColor);
-    border-radius: 999px;
-    background: var(--SmartThemeBlurTintColor);
-    color: var(--SmartThemeBodyColor);
+    justify-content: space-between;
+    gap: 8px;
     font-size: 0.85em;
-    line-height: 1.5;
-    white-space: nowrap;
-    cursor: pointer;
-    flex: none;
+    opacity: 0.9;
 }
-.applecore-wi-pill[data-state="constant"] {
-    background: rgba(88, 166, 255, 0.13);
-    border-color: rgba(88, 166, 255, 0.45);
-    color: color-mix(in srgb, #58a6ff 72%, var(--SmartThemeBodyColor));
+.acwi-foot-btns {
+    display: inline-flex;
+    gap: 8px;
 }
-.applecore-wi-pill[data-state="normal"] {
-    background: rgba(87, 171, 90, 0.13);
-    border-color: rgba(87, 171, 90, 0.45);
-    color: color-mix(in srgb, #57ab5a 72%, var(--SmartThemeBodyColor));
-}
-.applecore-wi-pill[data-state="vectorized"] {
-    background: rgba(163, 113, 247, 0.13);
-    border-color: rgba(163, 113, 247, 0.45);
-    color: color-mix(in srgb, #a371f7 72%, var(--SmartThemeBodyColor));
-}
-.applecore-wi-dot {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    flex: none;
-}
-.applecore-wi-dot.is-constant {
-    background: #58a6ff;
-}
-.applecore-wi-dot.is-keyword {
-    background: #57ab5a;
-}
-.applecore-wi-dot.is-vector {
-    background: #a371f7;
-}
-
-/* 原生状态下拉（🔵🟢🔗）藏起来，胶囊接管（含向量三态走胶囊菜单） */
-#world_popup.applecore-wi-on select[name="entryStateSelector"] {
-    display: none !important;
-}
-
-/* —— 三态菜单（向量条目改状态用） —— */
-#applecore_wi_state_menu {
-    position: fixed;
-    z-index: 10020;
-    min-width: 150px;
-    padding: 4px;
+.acwi-dup,
+.acwi-del {
+    height: 34px;
+    padding: 0 12px;
     border: 1px solid var(--SmartThemeBorderColor);
     border-radius: 8px;
-    background: var(--SmartThemeBlurTintColor);
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
-}
-.applecore-wi-menu-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 7px 10px;
-    border-radius: 5px;
+    background: transparent;
     color: var(--SmartThemeBodyColor);
     cursor: pointer;
+    white-space: nowrap;
 }
-.applecore-wi-menu-item:hover {
-    background: var(--SmartThemeQuoteColor);
-}
-.applecore-wi-menu-check {
-    margin-left: auto;
-    opacity: 0.8;
+.acwi-del.is-armed {
+    background: #c0392b;
+    border-color: #c0392b;
+    color: #fff;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    #world_popup.applecore-wi-on .killSwitch,
-    #world_popup.applecore-wi-on .killSwitch::after {
+    .acwi-switch,
+    .acwi-switch::after {
         transition: none;
     }
 }
