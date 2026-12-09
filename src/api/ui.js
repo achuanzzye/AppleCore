@@ -1,6 +1,6 @@
 // API 工作台界面：在原生 API 抽屉（#rm_api_block）里自绘，藏起原生聊天补全块
 // （#openai_api），其余 API 类型块不动。排版照用户给的 st-mate 图：
-// 当前站子条（可折叠列表）→ 摘要卡（连接/配置/默认/复制/删除）→ 主对话模型区。
+// 当前站子条（可折叠列表）→ 摘要卡（连接/配置/默认/复制/删除）→ 当前模型区。
 // 数据层见 src/api/st.js。
 
 import {
@@ -86,7 +86,7 @@ export function initApiStudio({ isEnabled }) {
         </div>
         <div class="acapi-model-sec">
             <div class="acapi-model-head">
-                <span class="acapi-sec-title">主对话模型</span>
+                <span class="acapi-sec-title">当前模型</span>
                 <button type="button" class="acapi-op acapi-fetch">${busy ? '拉取中…' : '⟳ 拉取模型'}</button>
             </div>
             <div class="acapi-caps">
