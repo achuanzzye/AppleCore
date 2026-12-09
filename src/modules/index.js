@@ -22,6 +22,7 @@ import floorManager from './floor-manager.js';
 import worldbookManager from './worldbook-manager.js';
 import worldbookUi from './worldbook-ui.js';
 import apiStudio from './api-studio.js';
+import charDetail from './char-detail.js';
 
 export const MODULES = [
     presetGroups,
@@ -31,4 +32,5 @@ export const MODULES = [
     worldbookManager,
     worldbookUi,
     apiStudio,
+    charDetail,
 ];
