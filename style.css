@@ -1614,6 +1614,39 @@
     white-space: normal;
 }
 
+/* —— 触发方式分段钮（表单顶部，照效果图；与状态胶囊同步） —— */
+.applecore-wi-mode > small {
+    display: block;
+    font-size: 0.78em;
+    opacity: 0.65;
+    margin-bottom: 4px;
+}
+.applecore-wi-seg {
+    display: flex;
+    gap: 8px;
+}
+.applecore-wi-seg button {
+    flex: 1 1 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 38px;
+    padding: 0 4px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 9px;
+    background: transparent;
+    color: var(--SmartThemeBodyColor);
+    font-size: 0.92em;
+    white-space: nowrap;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+.applecore-wi-seg button.is-active {
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 13%, transparent);
+    font-weight: 600;
+}
+
 /* —— 「其他设置」折叠：展开态只露关键词 + 正文，其余全收在这里（JS 搬运） —— */
 .applecore-wi-fold {
     margin-top: 2px;

@@ -189,10 +189,46 @@ export function initWorldbookUi({ isEnabled }) {
     // 搬运原则：只在条目自己的子树内移动，原生按 name 在条目内查询/绑事件，
     // 搬完仍找得到；原生整表重渲染后折叠随之消失，装饰时重建。
 
+    const MODE_CLASS = 'applecore-wi-mode';
+
+    function syncModeSeg(entry) {
+        const seg = entry.querySelector(`.${MODE_CLASS}`);
+        const select = entrySelect(entry);
+        if (!seg || !select) return;
+        const cur = stateOf(select);
+        seg.querySelectorAll('button[data-value]').forEach(b => b.classList.toggle('is-active', b.dataset.value === cur));
+    }
+
+    /** 触发方式分段钮（照效果图：表单顶部三段，点选走原生保存链，与胶囊同步）。 */
+    function buildModeSeg(entry, root) {
+        const select = entrySelect(entry);
+        if (!select || root.querySelector(`:scope > .${MODE_CLASS}`)) {
+            syncModeSeg(entry);
+            return;
+        }
+        const seg = document.createElement('div');
+        seg.className = MODE_CLASS;
+        seg.innerHTML = '<small>触发方式</small><div class="applecore-wi-seg">'
+            + Object.entries(STATES).map(([v, s]) => `<button type="button" data-value="${v}"><span class="applecore-wi-dot ${s.dot}"></span>${s.label}</button>`).join('')
+            + '</div>';
+        seg.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-value]');
+            if (!btn) return;
+            e.stopPropagation();
+            setState(select, btn.dataset.value);
+            syncModeSeg(entry);
+            const pill = entry.querySelector(`.${PILL_CLASS}`);
+            if (pill) syncPill(pill, select);
+        });
+        root.prepend(seg);
+        syncModeSeg(entry);
+    }
+
     function buildFold(entry) {
         const form = entry.querySelector('.world_entry_edit');
-        const root = form?.querySelector(':scope > .flex-container');
-        if (!root) return; // 编辑表单是点开条目才懒创建的，没建出来就先不折
+        if (!form) return; // 编辑表单是点开条目才懒创建的，没建出来就先不折
+        const root = form.querySelector(':scope > .flex-container') ?? form;
+        buildModeSeg(entry, root);
         let fold = root.querySelector(`:scope > .${FOLD_CLASS}`);
         if (!fold) {
             fold = document.createElement('div');
@@ -274,8 +310,23 @@ export function initWorldbookUi({ isEnabled }) {
         return [...popup.querySelectorAll('#world_popup_entries_list > .world_entry')].some(e =>
             !e.querySelector(`.${PILL_CLASS}`)
             // 表单已建出来但折叠还没建/位置组还没搬，也要补装饰
-            || (e.querySelector('.world_entry_edit') && (!e.querySelector(`.${FOLD_CLASS}`) || !!e.querySelector('.inline-drawer-header > .WIEnteryHeaderControls, .inline-drawer-header .WIEnteryHeaderControls'))));
+            || (e.querySelector('.world_entry_edit') && (!e.querySelector(`.${FOLD_CLASS}`) || !!e.querySelector('.inline-drawer-header .WIEnteryHeaderControls'))));
     };
+
+    // 表单是点开条目后异步懒建的：观察者之外，点开/收起后再补两次扫，
+    // 专门把「表单已出现但折叠还没建」的条目补上（buildFold 幂等）
+    function sweepForms() {
+        if (destroyed || !isEnabled()) return;
+        document.querySelectorAll('#world_popup_entries_list > .world_entry').forEach(entry => {
+            if (entry.querySelector('.world_entry_edit')) buildFold(entry);
+        });
+    }
+
+    function onToggleSweep(event) {
+        if (!event.target.closest?.('.world_entry .inline-drawer-toggle')) return;
+        setTimeout(sweepForms, 350);
+        setTimeout(sweepForms, 900);
+    }
 
     let observerTimer = null;
     const observer = new MutationObserver(() => {
@@ -335,6 +386,7 @@ export function initWorldbookUi({ isEnabled }) {
         const pill = entry.querySelector(`.${PILL_CLASS}`);
         if (select && pill) syncPill(pill, select);
         syncBadge(entry);
+        syncModeSeg(entry);
     }
 
     // 折叠头点击：只切换折叠自身，不惊动条目抽屉
@@ -347,6 +399,7 @@ export function initWorldbookUi({ isEnabled }) {
 
     document.addEventListener('click', onPillClick, true);
     document.addEventListener('click', onFoldClick);
+    document.addEventListener('click', onToggleSweep);
     document.addEventListener('change', onEntrySync, true);
     document.addEventListener('input', onEntrySync, true);
     observer.observe(document.body, { childList: true, subtree: true });
@@ -358,6 +411,7 @@ export function initWorldbookUi({ isEnabled }) {
         clearTimeout(observerTimer);
         document.removeEventListener('click', onPillClick, true);
         document.removeEventListener('click', onFoldClick);
+        document.removeEventListener('click', onToggleSweep);
         document.removeEventListener('change', onEntrySync, true);
         document.removeEventListener('input', onEntrySync, true);
         try {
