@@ -1312,27 +1312,6 @@
     border-color: #c0392b;
     color: #fff;
 }
-.acwi-create-row {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-}
-.acwi-create-row input {
-    flex: 1 1 auto;
-    min-width: 0;
-    height: 36px;
-    box-sizing: border-box;
-}
-.acwi-create-row button {
-    flex: none;
-    height: 36px;
-    padding: 0 12px;
-    border: 1px solid var(--SmartThemeBorderColor);
-    border-radius: 9px;
-    background: var(--SmartThemeBlurTintColor);
-    color: var(--SmartThemeBodyColor);
-    cursor: pointer;
-}
 .acwi-chips {
     display: flex;
     flex-wrap: wrap;
