@@ -101,7 +101,6 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
             <button type="button" data-act="rename">改名</button>
             <button type="button" data-act="avatar">换图</button>
         </div>
-        <button type="button" class="accd-adv">高级定义（作者注释在这里）<i class="fa-solid fa-chevron-right"></i></button>
         <div class="accd-cards">
             <div class="accd-card">
                 <div class="accd-card-head"><span><i class="fa-solid fa-globe"></i> 角色世界书</span>
@@ -115,7 +114,8 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
             </div>
         </div>
         ${worldOpen ? worldEditorHtml(char, books, isCurrent) : ''}
-        ${presetOpen ? presetEditorHtml(char, snap) : ''}`;
+        ${presetOpen ? presetEditorHtml(char, snap) : ''}
+        <button type="button" class="accd-adv">高级定义（作者注释）<i class="fa-solid fa-chevron-right"></i></button>`;
         bind(char);
     }
 
@@ -211,27 +211,38 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
         });
     }
 
-    /* ---------- 藏掉原生页眉那一坨（名字输入行/词符数/收藏与眼睛图标） ---------- */
+    /* ---------- 藏掉原生/TT 页眉那一坨（名字行/词符数/图标） ---------- */
     function hideNativeChrome() {
-        const block = $('#rm_ch_create_block');
-        if (!block) return;
+        if (!container) return;
         const mark = el => {
             if (el && !hiddenNodes.includes(el)) { hiddenNodes.push(el); el.classList.add('applecore-char-hidden'); }
         };
         mark(document.getElementById('avatar-and-name-block'));
         mark(document.getElementById('spoiler_free_desc'));
-        // TT 自绘页眉：含「恒定的」词符数小块，且位于描述区之前 —— 藏它所在的行容器
-        const desc = document.getElementById('descriptionWrapper');
-        if (desc) {
-            block.querySelectorAll('div, span').forEach(el => {
-                if (el.closest('.accd') || el.closest('#descriptionWrapper') || el.closest('form')) return;
-                if (!/恒定的/.test(el.textContent || '') || el.children.length > 2) return;
-                if (!(el.compareDocumentPosition(desc) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
-                let row = el;
-                for (let i = 0; i < 3 && row.parentElement && row.parentElement !== block; i++) row = row.parentElement;
-                mark(row);
-            });
-        }
+        // 从舞台往上爬几层作为搜索根（TT 的页眉可能在 #rm_ch_create_block 之外）
+        let root = container;
+        for (let i = 0; i < 6 && root.parentElement; i++) root = root.parentElement;
+        const stageTop = container.getBoundingClientRect().top;
+        if (!stageTop) return;
+        const above = el => {
+            const r = el.getBoundingClientRect();
+            return r.height > 0 && r.bottom <= stageTop + 6;
+        };
+        root.querySelectorAll('div, span, small').forEach(el => {
+            if (el.closest('.accd')) return;
+            const t = (el.textContent || '').trim();
+            if (!/词符数/.test(t) || t.length > 40 || el.children.length > 3) return;
+            if (!above(el)) return;
+            // 向上找到「名字+词符数」所在的行：文本还短、且不含表单字段的那一层
+            let row = el;
+            for (let i = 0; i < 4 && row.parentElement && root.contains(row.parentElement); i++) {
+                const p = row.parentElement;
+                if (p.querySelector('#description_textarea, #firstmessage_textarea, .accd')) break;
+                if ((p.textContent || '').trim().length > 110) break;
+                row = p;
+            }
+            mark(row);
+        });
     }
 
     /* ---------- 装配 ---------- */

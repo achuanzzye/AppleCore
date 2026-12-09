@@ -2108,10 +2108,9 @@
 }
 .accd-avatar {
     width: 100%;
-    height: auto;
-    max-height: 52vh;
+    aspect-ratio: 3 / 2;
     object-fit: cover;
-    object-position: top center;
+    object-position: 50% 20%;
     border-radius: 14px;
     display: block;
 }
@@ -2128,11 +2127,13 @@
     margin-top: -6px;
 }
 .accd-actions {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
+    display: flex;
+    justify-content: center;
+    gap: 10px;
 }
 .accd-actions button {
+    flex: 0 0 auto;
+    padding: 0 20px;
     min-height: 38px;
     border: 1px solid var(--SmartThemeBorderColor);
     border-radius: 10px;
@@ -2142,7 +2143,7 @@
     cursor: pointer;
 }
 .accd-adv {
-    align-self: center;
+    align-self: flex-end;
     border: none;
     background: transparent;
     color: var(--SmartThemeBodyColor);
