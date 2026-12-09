@@ -8,7 +8,7 @@ export default {
     id: 'worldbook-manager',
     title: '世界书管理',
     desc: '魔法棒菜单打开：参与控制、本聊天覆盖、全局世界书条目开关管理',
-    category: '世界书',
+    category: '工具',
     fields: [],
     init(ctx) {
         return initWorldbookManager({ isEnabled: () => ctx.enabled });

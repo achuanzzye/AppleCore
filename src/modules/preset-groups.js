@@ -10,7 +10,7 @@ export default {
     id: 'preset-groups',
     title: '预设分组',
     desc: '给预设条目分组：拖拽排序、整组开关、折叠；数据存在预设里',
-    category: '预设',
+    category: '分组',
     fields: [
         { key: 'autoSave', label: '编辑预设后自动保存', type: 'checkbox', default: true },
     ],

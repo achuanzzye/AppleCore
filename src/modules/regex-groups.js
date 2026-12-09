@@ -9,7 +9,7 @@ export default {
     id: 'regex-groups',
     title: '正则分组',
     desc: '给正则脚本分组：拖拽排序、整组开关、折叠；全局 / 预设 / 角色三个列表各自一份',
-    category: '正则',
+    category: '分组',
     fields: [],
     init(ctx) {
         const adapters = makeAdapters(ctx.extensionSettings);

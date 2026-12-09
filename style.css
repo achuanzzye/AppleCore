@@ -54,6 +54,36 @@
     opacity: 1;
 }
 
+#applecore_settings .applecore_section {
+    margin: 8px 0 2px;
+}
+#applecore_settings .applecore_section_head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 4px 2px;
+    background: none;
+    border: none;
+    color: var(--SmartThemeBodyColor);
+    font-size: calc(var(--mainFontSize) * 0.85);
+    font-weight: bold;
+    opacity: 0.75;
+    cursor: pointer;
+    text-align: left;
+}
+#applecore_settings .applecore_section_head i {
+    font-size: 0.8em;
+    transition: transform 140ms ease;
+    transform: rotate(90deg);
+}
+#applecore_settings .applecore_section_closed .applecore_section_head i {
+    transform: rotate(0deg);
+}
+@media (prefers-reduced-motion: reduce) {
+    #applecore_settings .applecore_section_head i { transition: none; }
+}
+
 #applecore_settings .applecore_module {
     margin-bottom: 6px;
     padding: 4px 8px;

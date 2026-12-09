@@ -7,7 +7,8 @@ export default {
     id: 'api-studio',
     title: 'API 工作台',
     desc: 'API 抽屉里换成连接快切 + 模型选择（通用接口 / Claude / OpenRouter / AI Studio / Vertex）',
-    category: 'API',
+    category: '界面',
+    section: '页面',
     fields: [],
     init(ctx) {
         return initApiStudio({ isEnabled: () => ctx.enabled });

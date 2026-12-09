@@ -10,7 +10,7 @@ export default {
     id: 'floor-manager',
     title: '楼层管理器',
     desc: '魔法棒菜单打开：楼层列表、整层编辑、查找替换、隐藏、单层删除',
-    category: '聊天',
+    category: '工具',
     fields: [],
     init(ctx) {
         return initFloorManager({ isEnabled: () => ctx.enabled });

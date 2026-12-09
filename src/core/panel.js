@@ -32,11 +32,48 @@ export async function initPanel({ modules, settings, apply, onModuleToggle }) {
     root.innerHTML = template;
     document.getElementById('extensions_settings2')?.append(root);
 
-    const categories = [...new Set(modules.map((m) => m.category))];
+    const TAB_ORDER = ['分组', '工具', '界面'];
+    const SECTION_ORDER = { 界面: ['页面', '编辑器'] };
+    const SECTION_DEFAULT_CLOSED = new Set(['界面:编辑器']);
+    const categories = [...new Set(modules.map((m) => m.category))]
+        .sort((a, b) => (TAB_ORDER.indexOf(a) + 99) % 99 - (TAB_ORDER.indexOf(b) + 99) % 99);
+    let sectionState = {};
+    try { sectionState = JSON.parse(localStorage.getItem('applecore:panelSections') || '{}'); } catch { sectionState = {}; }
+    const sectionOpen = (category, section) => {
+        const key = `${category}:${section}`;
+        return key in sectionState ? !!sectionState[key] : !SECTION_DEFAULT_CLOSED.has(key);
+    };
+    const pageHtml = (category) => {
+        const mods = modules.filter((m) => m.category === category);
+        const plain = mods.filter((m) => !m.section).map((m) => moduleHtml(m, settings)).join('');
+        const names = [...new Set(mods.map((m) => m.section).filter(Boolean))]
+            .sort((a, b) => ((SECTION_ORDER[category] ?? []).indexOf(a) + 99) % 99 - ((SECTION_ORDER[category] ?? []).indexOf(b) + 99) % 99);
+        const sections = names.map((name) => {
+            const open = sectionOpen(category, name);
+            return `<div class="applecore_section${open ? '' : ' applecore_section_closed'}" data-section="${escapeHtml(name)}">
+                <button type="button" class="applecore_section_head"><i class="fa-solid fa-chevron-right"></i><span>${escapeHtml(name)}</span></button>
+                <div class="applecore_section_body"${open ? '' : ' hidden'}>${mods.filter((m) => m.section === name).map((m) => moduleHtml(m, settings)).join('')}</div>
+            </div>`;
+        }).join('');
+        return plain + sections;
+    };
     const tabs = root.querySelector('#applecore_tabs');
     const pages = root.querySelector('#applecore_pages');
     tabs.innerHTML = categories.map((c) => `<button type="button" class="applecore_tab" data-category="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('');
-    pages.innerHTML = categories.map((c) => `<div class="applecore_page" data-category="${escapeHtml(c)}">${modules.filter((m) => m.category === c).map((m) => moduleHtml(m, settings)).join('')}</div>`).join('');
+    pages.innerHTML = categories.map((c) => `<div class="applecore_page" data-category="${escapeHtml(c)}">${pageHtml(c)}</div>`).join('');
+    pages.addEventListener('click', (e) => {
+        const head = e.target.closest('.applecore_section_head');
+        if (!head) return;
+        const wrap = head.closest('.applecore_section');
+        const page = head.closest('.applecore_page');
+        const body = wrap?.querySelector('.applecore_section_body');
+        if (!wrap || !body) return;
+        const open = body.hidden;
+        body.hidden = !open;
+        wrap.classList.toggle('applecore_section_closed', !open);
+        sectionState[`${page.dataset.category}:${wrap.dataset.section}`] = open;
+        try { localStorage.setItem('applecore:panelSections', JSON.stringify(sectionState)); } catch { /* ignore */ }
+    });
 
     const show = (category) => {
         tabs.querySelectorAll('.applecore_tab').forEach((t) => t.classList.toggle('applecore_tab_active', t.dataset.category === category));
