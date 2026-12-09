@@ -1530,6 +1530,15 @@
     border: 1px solid var(--SmartThemeBorderColor);
     border-radius: 50%;
     opacity: 0.75;
+    font-size: 0.78em;
+}
+.acwi-chev i,
+.acwi-fold-chev i {
+    transition: transform 140ms ease;
+}
+.acwi-card.is-open .acwi-chev i,
+.acwi-fold.is-open .acwi-fold-chev i {
+    transform: rotate(180deg);
 }
 .acwi-badge {
     flex: none;

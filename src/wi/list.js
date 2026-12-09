@@ -164,8 +164,7 @@ export function initWorldbookUi({ isEnabled }) {
                 <span class="acwi-chip-dot"></span>${esc(n)}<span class="acwi-chip-tag">全局开启</span>
             </button>`).join('')}</div>` : ''}
         <div class="acwi-current">
-            <span>当前查看：</span>
-            <select class="acwi-bookselect">
+            <select class="acwi-bookselect" aria-label="当前查看的世界书">
                 ${books.includes(bookName) ? '' : '<option selected>--- 选择以编辑 ---</option>'}
                 ${books.map(n => `<option ${n === bookName ? 'selected' : ''}>${esc(n)}</option>`).join('')}
             </select>
@@ -245,7 +244,7 @@ export function initWorldbookUi({ isEnabled }) {
         const ctx = getCtx();
         if (!ctx) return;
         if (globalBookNames().includes(name)) setGlobal(name, false);
-        try {
+        const tryDelete = async () => {
             const headers = typeof ctx.getRequestHeaders === 'function'
                 ? ctx.getRequestHeaders()
                 : { 'Content-Type': 'application/json' };
@@ -254,8 +253,18 @@ export function initWorldbookUi({ isEnabled }) {
                 headers,
                 body: JSON.stringify({ name }),
             });
-            if (!res.ok) throw new Error('delete failed');
-        } catch { return; }
+            return res.ok;
+        };
+        let ok = await tryDelete().catch(() => false);
+        if (!ok) {
+            // 幽灵书兜底：名单里有、文件不存在的书（删除会报 Not found），
+            // 先补写一个空书文件，再删一次，名单和文件一起清掉
+            try {
+                await ctx.saveWorldInfo(name, { entries: {} }, true);
+                ok = await tryDelete().catch(() => false);
+            } catch { /* 补写也失败就放弃，走下面的刷新 */ }
+        }
+        if (!ok) return;
         document.querySelector('#world_refresh')?.click();
         if (name === bookName) {
             const rest = allBookNames().filter(n => n !== name);
@@ -331,7 +340,7 @@ export function initWorldbookUi({ isEnabled }) {
                 <button type="button" class="acwi-switch" role="switch" aria-checked="${entry.disable ? 'false' : 'true'}" title="条目开关"></button>
                 <button type="button" class="acwi-pill" data-state="${state}"><span class="acwi-dot ${STATES[state].dot}"></span>${STATES[state].label}</button>
                 <span class="acwi-badge">${esc(badgeText(entry))}</span>
-                <span class="acwi-chev">${open ? '⌃' : '⌄'}</span>
+                <span class="acwi-chev"><i class="fa-solid fa-chevron-down"></i></span>
             </div>
             <div class="acwi-title">${esc(entry.comment || '（无标题）')}</div>
             ${preview ? `<div class="acwi-preview">${esc(preview)}</div>` : ''}
@@ -397,7 +406,7 @@ export function initWorldbookUi({ isEnabled }) {
             <textarea class="text_pole acwi-content" data-f="content" rows="6">${esc(entry.content || '')}</textarea>
         </div>
         <div class="acwi-fold">
-            <button type="button" class="acwi-fold-head"><span>其他设置</span><span class="acwi-fold-chev">⌄</span></button>
+            <button type="button" class="acwi-fold-head"><span>其他设置</span><span class="acwi-fold-chev"><i class="fa-solid fa-chevron-down"></i></span></button>
             <div class="acwi-fold-body">
                 ${fieldRow('逻辑', `<select class="text_pole acwi-f" data-f="selectiveLogic">${LOGICS.map(([v, l]) => `<option value="${v}" ${Number(entry.selectiveLogic ?? 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
                 ${fieldRow('可选过滤器（逗号分隔，可留空）', `<textarea class="text_pole acwi-f acwi-keys" data-f="keysecondary" rows="2" placeholder="逗号分隔列表（如果为空则忽略）">${esc((entry.keysecondary ?? []).join(', '))}</textarea>`)}
@@ -502,7 +511,6 @@ export function initWorldbookUi({ isEnabled }) {
         const fold = body.querySelector('.acwi-fold');
         fold.querySelector('.acwi-fold-head').addEventListener('click', () => {
             fold.classList.toggle('is-open');
-            fold.querySelector('.acwi-fold-chev').textContent = fold.classList.contains('is-open') ? '⌃' : '⌄';
         });
 
         // 复制 / 删除（两步确认）
