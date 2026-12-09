@@ -1219,3 +1219,511 @@
     border-color: transparent !important;
     color: #fff !important;
 }
+
+
+/* ================= 世界书界面（worldbook-ui，重写版） =================
+   不再装饰原生条目：原生列表/分页/搜索/排序藏起来，条目区换成自绘的
+   卡片 + 编辑器（排版照 st-mate 的图），数据走 loadWorldInfo/saveWorldInfo。
+   作用域：#world_popup.applecore-wi2-on（JS 加类），模块关掉即还原原生。 */
+
+/* —— 藏起原生顶部与条目区（换成自绘面板，功能在面板里都有出口） —— */
+#WorldInfo.applecore-wi2-on #wiTopBlock,
+#world_popup.applecore-wi2-on > .flex-container,
+#world_popup.applecore-wi2-on #world_popup_entries_list,
+#world_popup.applecore-wi2-on #world_info_pagination {
+    display: none !important;
+}
+
+/* —— 顶部面板（照效果图：当前对话 + 全部/导入/新建 + 全局书签 + 当前查看） —— */
+.acwi-panel {
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 14px;
+    padding: 12px;
+    margin-bottom: 12px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 2.5%, transparent);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.acwi-panel-title {
+    font-weight: 600;
+    font-size: 1.02em;
+}
+.acwi-panel-btns {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.acwi-panel-btns button {
+    height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 9px;
+    background: var(--SmartThemeBlurTintColor);
+    color: var(--SmartThemeBodyColor);
+    font-size: 0.93em;
+    cursor: pointer;
+}
+.acwi-books {
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 10px;
+    overflow: hidden;
+}
+.acwi-book-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    background: var(--SmartThemeBlurTintColor);
+}
+.acwi-book-row + .acwi-book-row {
+    border-top: 1px solid var(--SmartThemeBorderColor);
+}
+.acwi-book-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: left;
+    background: none;
+    border: none;
+    color: var(--SmartThemeBodyColor);
+    font-size: 0.95em;
+    padding: 4px 0;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+.acwi-book-global,
+.acwi-book-del {
+    flex: none;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--SmartThemeBodyColor);
+    font-size: 0.82em;
+    cursor: pointer;
+}
+.acwi-book-global.is-on {
+    border-color: color-mix(in srgb, #57ab5a 55%, transparent);
+    background: color-mix(in srgb, #57ab5a 14%, transparent);
+}
+.acwi-book-del.is-armed {
+    background: #c0392b;
+    border-color: #c0392b;
+    color: #fff;
+}
+.acwi-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.acwi-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 8px 0 12px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 999px;
+    background: var(--SmartThemeBlurTintColor);
+    color: var(--SmartThemeBodyColor);
+    font-size: 0.93em;
+    cursor: pointer;
+}
+.acwi-chip.is-current {
+    border-color: var(--SmartThemeBodyColor);
+}
+.acwi-chip-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #57ab5a;
+}
+.acwi-chip-tag {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 12%, transparent);
+    font-size: 0.8em;
+    opacity: 0.85;
+}
+.acwi-current select {
+    width: 100%;
+    height: 42px;
+    box-sizing: border-box;
+}
+
+/* —— 原生顶部残留的统一：全域控件 34px（治高度不齐） —— */
+#WorldInfo.applecore-wi2-on .select2-selection--multiple {
+    min-height: 40px !important;
+    height: auto;
+    padding: 5px 6px;
+    box-sizing: border-box;
+}
+#WorldInfo.applecore-wi2-on .select2-selection--multiple .select2-selection__rendered {
+    margin: 0;
+    padding: 0;
+}
+/* 内联搜索框别换行撑高盒子，也别自带边框画成小椭圆 */
+#WorldInfo.applecore-wi2-on .select2-search--inline {
+    float: none;
+    display: inline-block;
+    vertical-align: middle;
+}
+#WorldInfo.applecore-wi2-on .select2-search__field {
+    height: 28px !important;
+    margin: 0 !important;
+    padding: 0 2px !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+}
+#WorldInfo.applecore-wi2-on .select2-selection__choice {
+    display: inline-flex !important;
+    flex-direction: row-reverse !important;
+    align-items: center;
+    height: 30px;
+    padding: 0 6px 0 10px;
+    margin: 0 5px 0 0;
+}
+#WorldInfo.applecore-wi2-on .select2-selection__choice__remove {
+    position: static !important;
+    padding: 4px 5px;
+    font-size: 1.15em;
+    background: transparent !important;
+    border: none !important;
+}
+#world_popup.applecore-wi2-on .menu_button {
+    min-height: 34px;
+}
+
+/* —— 自绘区容器 —— */
+.acwi {
+    margin-top: 10px;
+}
+.acwi-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 10px;
+}
+.acwi-search {
+    flex: 1 1 140px;
+    min-width: 0;
+    height: 38px;
+    box-sizing: border-box;
+}
+.acwi-sort {
+    flex: 1 1 110px;
+    min-width: 0;
+    max-width: 160px;
+    height: 38px;
+    box-sizing: border-box;
+}
+.acwi-new {
+    flex: 0 0 auto;
+    height: 38px;
+    padding: 0 14px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 9px;
+    background: var(--SmartThemeBlurTintColor);
+    color: var(--SmartThemeBodyColor);
+    font-size: 0.95em;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.acwi-list {
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 14px;
+    padding: 10px 10px 4px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 2.5%, transparent);
+}
+.acwi-empty {
+    padding: 22px 10px;
+    text-align: center;
+    opacity: 0.6;
+    font-size: 0.92em;
+}
+
+/* —— 条目卡 —— */
+.acwi-card {
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 14px;
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    background: var(--SmartThemeBlurTintColor);
+    overflow: hidden;
+}
+.acwi-card.is-open {
+    padding-bottom: 12px;
+}
+.acwi-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+.acwi-title {
+    margin-top: 7px;
+    font-weight: 600;
+    font-size: 1.02em;
+    line-height: 1.35;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+.acwi-preview {
+    margin-top: 3px;
+    font-size: 0.86em;
+    opacity: 0.55;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+.acwi-chev {
+    margin-left: auto;
+    flex: none;
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 50%;
+    opacity: 0.75;
+    font-size: 0.78em;
+}
+.acwi-chev i,
+.acwi-fold-chev i {
+    transition: transform 140ms ease;
+}
+.acwi-card.is-open .acwi-chev i,
+.acwi-fold.is-open .acwi-fold-chev i {
+    transform: rotate(180deg);
+}
+.acwi-badge {
+    flex: none;
+    padding: 2px 7px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 6px;
+    font-size: 0.72em;
+    line-height: 1.5;
+    opacity: 0.75;
+    white-space: nowrap;
+}
+
+/* 开关：自绘 iOS 风，开态跟随主题重点色 */
+.acwi-switch {
+    flex: none;
+    width: 44px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 25%, transparent);
+    position: relative;
+    cursor: pointer;
+    transition: background 140ms ease;
+}
+.acwi-switch::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    transition: transform 140ms ease;
+}
+.acwi-switch[aria-checked="true"] {
+    background: var(--SmartThemeQuoteColor, #34c759);
+}
+.acwi-switch[aria-checked="true"]::after {
+    transform: translateX(18px);
+}
+.acwi-card.is-disabled .acwi-title,
+.acwi-card.is-disabled .acwi-preview {
+    opacity: 0.45;
+}
+
+/* 状态胶囊 + 圆点 */
+.acwi-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--SmartThemeBodyColor);
+    font-size: 0.85em;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.acwi-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+}
+.acwi-dot.is-constant { background: #58a6ff; }
+.acwi-dot.is-normal { background: #57ab5a; }
+.acwi-dot.is-vectorized { background: #a371f7; }
+.acwi-pill[data-state="constant"] { color: #58a6ff; border-color: color-mix(in srgb, #58a6ff 55%, transparent); background: color-mix(in srgb, #58a6ff 12%, transparent); }
+.acwi-pill[data-state="normal"] { color: #57ab5a; border-color: color-mix(in srgb, #57ab5a 55%, transparent); background: color-mix(in srgb, #57ab5a 12%, transparent); }
+.acwi-pill[data-state="vectorized"] { color: #a371f7; border-color: color-mix(in srgb, #a371f7 55%, transparent); background: color-mix(in srgb, #a371f7 12%, transparent); }
+
+/* —— 编辑器 —— */
+.acwi-body {
+    margin-top: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--SmartThemeBorderColor);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.acwi-field {
+    display: block;
+}
+.acwi-field > small {
+    display: block;
+    font-size: 0.78em;
+    opacity: 0.65;
+    margin-bottom: 4px;
+}
+.acwi-field input[type="text"],
+.acwi-field input[type="number"],
+.acwi-field select {
+    width: 100%;
+    height: 38px;
+    box-sizing: border-box;
+}
+.acwi-field textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border-radius: 8px;
+    line-height: 1.45;
+}
+.acwi-keys {
+    min-height: 56px;
+}
+.acwi-content {
+    min-height: 130px;
+}
+.acwi-count {
+    float: right;
+    opacity: 0.7;
+}
+.acwi-grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 12px;
+}
+.acwi-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+}
+.acwi-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.92em;
+    cursor: pointer;
+}
+
+/* 触发方式分段钮 */
+.acwi-seg {
+    display: flex;
+    gap: 8px;
+}
+.acwi-seg button {
+    flex: 1 1 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 38px;
+    padding: 0 4px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 9px;
+    background: transparent;
+    color: var(--SmartThemeBodyColor);
+    font-size: 0.92em;
+    white-space: nowrap;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+.acwi-seg button.is-active {
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 13%, transparent);
+    font-weight: 600;
+}
+
+/* 其他设置折叠 */
+.acwi-fold-head {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 5%, transparent);
+    color: var(--SmartThemeBodyColor);
+    font-size: 0.98em;
+    font-weight: 600;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+.acwi-fold-body {
+    display: none;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 12px;
+}
+.acwi-fold.is-open .acwi-fold-body {
+    display: flex;
+}
+
+/* 底部：UID + 复制/删除 */
+.acwi-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.85em;
+    opacity: 0.9;
+}
+.acwi-foot-btns {
+    display: inline-flex;
+    gap: 8px;
+}
+.acwi-dup,
+.acwi-del {
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--SmartThemeBodyColor);
+    cursor: pointer;
+    white-space: nowrap;
+}
+.acwi-del.is-armed {
+    background: #c0392b;
+    border-color: #c0392b;
+    color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .acwi-switch,
+    .acwi-switch::after {
+        transition: none;
+    }
+}
