@@ -87,6 +87,7 @@ export function initWorldbookUi({ isEnabled }) {
             bookData = null;
         }
         if (destroyed) return;
+        renderPanel();
         renderList();
     }
 
@@ -119,10 +120,155 @@ export function initWorldbookUi({ isEnabled }) {
         selfSaveAt = Date.now();
     }
 
+    // ---------- 书单 / 全局名单（都读原生 select 的选项文本） ----------
+
+    const allBookNames = () => [...(document.querySelector('#world_editor_select')?.options ?? [])]
+        .map(o => o.text.trim()).filter(Boolean);
+    const globalBookNames = () => [...(document.querySelector('#world_info')?.selectedOptions ?? [])]
+        .map(o => o.text.trim()).filter(Boolean);
+    const panelSignature = () => `${allBookNames().join('|')}#${globalBookNames().join('|')}#${bookName}`;
+    let lastPanelSig = '';
+
+    function setGlobal(name, on) {
+        const sel = document.querySelector('#world_info');
+        if (!sel) return;
+        const opt = [...sel.options].find(o => o.text.trim() === name);
+        if (!opt) return;
+        opt.selected = on;
+        if (window.jQuery) window.jQuery(sel).trigger('change');
+        else sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    function renderPanel() {
+        const panel = container?.querySelector('.acwi-panel');
+        if (!panel) return;
+        lastPanelSig = panelSignature();
+        const books = allBookNames();
+        const globals = globalBookNames();
+        panel.innerHTML = `
+        <div class="acwi-panel-title">🌐 当前对话</div>
+        <div class="acwi-panel-btns">
+            <button type="button" class="acwi-books-btn">全部（${books.length}）</button>
+            <button type="button" class="acwi-import-btn">导入</button>
+            <button type="button" class="acwi-create-btn">新建</button>
+        </div>
+        <div class="acwi-books" hidden></div>
+        <div class="acwi-create-row" hidden>
+            <input type="text" class="text_pole acwi-create-input" placeholder="新世界书的名字">
+            <button type="button" class="acwi-create-go">创建</button>
+            <button type="button" class="acwi-create-cancel">取消</button>
+        </div>
+        ${globals.length ? `<div class="acwi-chips">${globals.map(n => `
+            <button type="button" class="acwi-chip ${n === bookName ? 'is-current' : ''}" data-book="${esc(n)}">
+                <span class="acwi-chip-dot"></span>${esc(n)}<span class="acwi-chip-tag">全局开启</span>
+            </button>`).join('')}</div>` : ''}
+        <div class="acwi-current">
+            <span>当前查看：</span>
+            <select class="acwi-bookselect">
+                ${books.map(n => `<option ${n === bookName ? 'selected' : ''}>${esc(n)}</option>`).join('')}
+            </select>
+        </div>`;
+
+        panel.querySelector('.acwi-books-btn').addEventListener('click', () => {
+            const box = panel.querySelector('.acwi-books');
+            box.hidden = !box.hidden;
+            if (!box.hidden) renderBooksMenu(box);
+        });
+        panel.querySelector('.acwi-import-btn').addEventListener('click', () => {
+            document.querySelector('#world_import_button')?.click();
+        });
+        panel.querySelector('.acwi-create-btn').addEventListener('click', () => {
+            const row = panel.querySelector('.acwi-create-row');
+            row.hidden = !row.hidden;
+            if (!row.hidden) row.querySelector('input')?.focus();
+        });
+        panel.querySelector('.acwi-create-cancel').addEventListener('click', () => {
+            panel.querySelector('.acwi-create-row').hidden = true;
+        });
+        panel.querySelector('.acwi-create-go').addEventListener('click', () => void createBook());
+        panel.querySelectorAll('.acwi-chip').forEach(chip => {
+            chip.addEventListener('click', () => void switchBook(chip.dataset.book));
+        });
+        panel.querySelector('.acwi-bookselect').addEventListener('change', (e) => {
+            const name = e.target.options[e.target.selectedIndex]?.text?.trim();
+            if (name) void switchBook(name);
+        });
+    }
+
+    function renderBooksMenu(box) {
+        const globals = globalBookNames();
+        box.innerHTML = allBookNames().map(n => `
+        <div class="acwi-book-row">
+            <button type="button" class="acwi-book-name" data-book="${esc(n)}">${esc(n)}${n === bookName ? '（当前）' : ''}</button>
+            <button type="button" class="acwi-book-global ${globals.includes(n) ? 'is-on' : ''}" data-book="${esc(n)}">${globals.includes(n) ? '全局开启' : '全局关闭'}</button>
+            <button type="button" class="acwi-book-del" data-book="${esc(n)}">删除</button>
+        </div>`).join('') || '<div class="acwi-empty">还没有世界书</div>';
+        box.querySelectorAll('.acwi-book-name').forEach(btn => {
+            btn.addEventListener('click', () => { box.hidden = true; void switchBook(btn.dataset.book); });
+        });
+        box.querySelectorAll('.acwi-book-global').forEach(btn => {
+            btn.addEventListener('click', () => {
+                setGlobal(btn.dataset.book, !globalBookNames().includes(btn.dataset.book));
+                setTimeout(() => { renderPanel(); const b2 = container.querySelector('.acwi-books'); if (b2 && !b2.hidden) renderBooksMenu(b2); }, 150);
+            });
+        });
+        box.querySelectorAll('.acwi-book-del').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!btn.dataset.armed) {
+                    btn.dataset.armed = '1';
+                    btn.textContent = '确认删除';
+                    btn.classList.add('is-armed');
+                    setTimeout(() => { delete btn.dataset.armed; btn.textContent = '删除'; btn.classList.remove('is-armed'); }, 2500);
+                    return;
+                }
+                void deleteBook(btn.dataset.book);
+            });
+        });
+    }
+
+    async function createBook() {
+        const input = container.querySelector('.acwi-create-input');
+        const name = input?.value?.trim();
+        const ctx = getCtx();
+        if (!name || !ctx || typeof ctx.saveWorldInfo !== 'function') return;
+        if (allBookNames().includes(name)) { input.value = ''; input.placeholder = '这个名字已经有了'; return; }
+        try {
+            await ctx.saveWorldInfo(name, { entries: {} }, true);
+        } catch { return; }
+        document.querySelector('#world_refresh')?.click();
+        setTimeout(() => { renderPanel(); void switchBook(name); }, 500);
+    }
+
+    async function deleteBook(name) {
+        const ctx = getCtx();
+        if (!ctx) return;
+        if (globalBookNames().includes(name)) setGlobal(name, false);
+        try {
+            const headers = typeof ctx.getRequestHeaders === 'function'
+                ? ctx.getRequestHeaders()
+                : { 'Content-Type': 'application/json' };
+            const res = await fetch('/api/worldinfo/delete', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ name }),
+            });
+            if (!res.ok) throw new Error('delete failed');
+        } catch { return; }
+        document.querySelector('#world_refresh')?.click();
+        if (name === bookName) {
+            const rest = allBookNames().filter(n => n !== name);
+            bookName = '';
+            bookData = null;
+            if (rest.length) { setTimeout(() => { renderPanel(); void switchBook(rest[0]); }, 500); return; }
+        }
+        setTimeout(() => { renderPanel(); renderList(); }, 500);
+    }
+
     // ---------- 渲染：工具条 + 卡片列表 ----------
 
     function renderShell() {
         container.innerHTML = `
+        <div class="acwi-panel"></div>
         <div class="acwi-toolbar">
             <input type="search" class="text_pole acwi-search" placeholder="搜索标题 / 关键字 / 正文…" value="${esc(searchText)}">
             <select class="text_pole acwi-sort">
@@ -244,14 +390,14 @@ export function initWorldbookUi({ isEnabled }) {
             <div class="acwi-seg">${Object.entries(STATES).map(([v, s]) => `<button type="button" data-state="${v}" class="${stateOf(entry) === v ? 'is-active' : ''}"><span class="acwi-dot ${s.dot}"></span>${s.label}</button>`).join('')}</div>
         </div>
         ${fieldRow('主要关键字（逗号分隔）', `<textarea class="text_pole acwi-f acwi-keys" data-f="key" rows="2" placeholder="逗号分隔列表">${esc((entry.key ?? []).join(', '))}</textarea>`)}
-        ${fieldRow('逻辑', `<select class="text_pole acwi-f" data-f="selectiveLogic">${LOGICS.map(([v, l]) => `<option value="${v}" ${Number(entry.selectiveLogic ?? 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
-        ${fieldRow('可选过滤器（逗号分隔，可留空）', `<textarea class="text_pole acwi-f acwi-keys" data-f="keysecondary" rows="2" placeholder="逗号分隔列表（如果为空则忽略）">${esc((entry.keysecondary ?? []).join(', '))}</textarea>`)}
         <div class="acwi-field"><small>条目正文 <span class="acwi-count">${String(entry.content || '').length} 字符 · UID #${entry.uid}</span></small>
             <textarea class="text_pole acwi-content" data-f="content" rows="6">${esc(entry.content || '')}</textarea>
         </div>
         <div class="acwi-fold">
             <button type="button" class="acwi-fold-head"><span>其他设置</span><span class="acwi-fold-chev">⌄</span></button>
             <div class="acwi-fold-body">
+                ${fieldRow('逻辑', `<select class="text_pole acwi-f" data-f="selectiveLogic">${LOGICS.map(([v, l]) => `<option value="${v}" ${Number(entry.selectiveLogic ?? 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
+                ${fieldRow('可选过滤器（逗号分隔，可留空）', `<textarea class="text_pole acwi-f acwi-keys" data-f="keysecondary" rows="2" placeholder="逗号分隔列表（如果为空则忽略）">${esc((entry.keysecondary ?? []).join(', '))}</textarea>`)}
                 ${fieldRow('位置', `<select class="text_pole acwi-f" data-f="position">${POSITIONS.map(([v, l]) => `<option value="${v}" ${Number(entry.position ?? 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
                 <div class="acwi-grid2">
                     ${fieldRow('深度（位置为 @D 时）', `<input type="number" class="text_pole acwi-f" data-f="depth" value="${numVal(entry.depth ?? 4)}">`)}
@@ -498,6 +644,7 @@ export function initWorldbookUi({ isEnabled }) {
         expandedUid = null;
         bookName = name;
         bookData = null;
+        renderPanel();
         renderList();
         if (name) await loadBook(name);
     }
@@ -525,6 +672,7 @@ export function initWorldbookUi({ isEnabled }) {
             container.addEventListener('click', onContainerClick);
             list.after(container);
             renderShell();
+            renderPanel();
             const name = selectedBook();
             if (name && name !== bookName) { bookName = name; void loadBook(name); }
             else renderList();
@@ -543,7 +691,8 @@ export function initWorldbookUi({ isEnabled }) {
     pollTimer = setInterval(() => {
         if (destroyed || !isEnabled() || !container?.isConnected) return;
         const name = selectedBook();
-        if (name && name !== bookName && expandedUid == null) void switchBook(name);
+        if (name && name !== bookName && expandedUid == null) { void switchBook(name); return; }
+        if (panelSignature() !== lastPanelSig) renderPanel();
     }, 3000);
 
     return function destroy() {

@@ -1226,16 +1226,168 @@
    卡片 + 编辑器（排版照 st-mate 的图），数据走 loadWorldInfo/saveWorldInfo。
    作用域：#world_popup.applecore-wi2-on（JS 加类），模块关掉即还原原生。 */
 
-/* —— 藏起原生条目区（书的选择/新建/导入导出那一行保留原生） —— */
+/* —— 藏起原生顶部与条目区（换成自绘面板，功能在面板里都有出口） —— */
+#WorldInfo.applecore-wi2-on #wiTopBlock,
+#world_popup.applecore-wi2-on > .flex-container,
 #world_popup.applecore-wi2-on #world_popup_entries_list,
-#world_popup.applecore-wi2-on #world_info_pagination,
-#world_popup.applecore-wi2-on #world_info_search,
-#world_popup.applecore-wi2-on #world_info_sort_order,
-#world_popup.applecore-wi2-on #OpenAllWIEntries,
-#world_popup.applecore-wi2-on #CloseAllWIEntries,
-#world_popup.applecore-wi2-on #world_apply_current_sorting,
-#world_popup.applecore-wi2-on #world_popup_new {
+#world_popup.applecore-wi2-on #world_info_pagination {
     display: none !important;
+}
+
+/* —— 顶部面板（照效果图：当前对话 + 全部/导入/新建 + 全局书签 + 当前查看） —— */
+.acwi-panel {
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 14px;
+    padding: 12px;
+    margin-bottom: 12px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 2.5%, transparent);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.acwi-panel-title {
+    font-weight: 600;
+    font-size: 1.02em;
+}
+.acwi-panel-btns {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.acwi-panel-btns button {
+    height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 9px;
+    background: var(--SmartThemeBlurTintColor);
+    color: var(--SmartThemeBodyColor);
+    font-size: 0.93em;
+    cursor: pointer;
+}
+.acwi-books {
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 10px;
+    overflow: hidden;
+}
+.acwi-book-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    background: var(--SmartThemeBlurTintColor);
+}
+.acwi-book-row + .acwi-book-row {
+    border-top: 1px solid var(--SmartThemeBorderColor);
+}
+.acwi-book-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: left;
+    background: none;
+    border: none;
+    color: var(--SmartThemeBodyColor);
+    font-size: 0.95em;
+    padding: 4px 0;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+.acwi-book-global,
+.acwi-book-del {
+    flex: none;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--SmartThemeBodyColor);
+    font-size: 0.82em;
+    cursor: pointer;
+}
+.acwi-book-global.is-on {
+    border-color: color-mix(in srgb, #57ab5a 55%, transparent);
+    background: color-mix(in srgb, #57ab5a 14%, transparent);
+}
+.acwi-book-del.is-armed {
+    background: #c0392b;
+    border-color: #c0392b;
+    color: #fff;
+}
+.acwi-create-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+.acwi-create-row input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 36px;
+    box-sizing: border-box;
+}
+.acwi-create-row button {
+    flex: none;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 9px;
+    background: var(--SmartThemeBlurTintColor);
+    color: var(--SmartThemeBodyColor);
+    cursor: pointer;
+}
+.acwi-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.acwi-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 8px 0 12px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 999px;
+    background: var(--SmartThemeBlurTintColor);
+    color: var(--SmartThemeBodyColor);
+    font-size: 0.93em;
+    cursor: pointer;
+}
+.acwi-chip.is-current {
+    border-color: var(--SmartThemeBodyColor);
+}
+.acwi-chip-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #57ab5a;
+}
+.acwi-chip-tag {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 12%, transparent);
+    font-size: 0.8em;
+    opacity: 0.85;
+}
+.acwi-current {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 42px;
+    padding: 0 12px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 10px;
+    background: var(--SmartThemeBlurTintColor);
+    font-size: 0.98em;
+}
+.acwi-current select {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: var(--SmartThemeBodyColor);
+    font-size: 1em;
+    height: 100%;
+    outline: none;
 }
 
 /* —— 原生顶部残留的统一：全域控件 34px（治高度不齐） —— */
