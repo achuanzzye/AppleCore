@@ -93,12 +93,11 @@ export function initApiStudio({ isEnabled }) {
                 ${st.favoriteModels.filter(m => m !== st.model).map(m => `
                     <span class="acapi-cap" data-model="${esc(m)}">${esc(m)}<button type="button" class="acapi-cap-x" data-model="${esc(m)}" aria-label="取消收藏">×</button></span>`).join('')}
             </div>
-            <div class="acapi-model-row">
+            <div class="acapi-model-box">
                 <input type="search" class="text_pole acapi-model-search" placeholder="搜索模型，或输入模型名后回车" value="${esc(searchText)}">
-                <button type="button" class="acapi-star ${st.favoriteModels.includes((searchText || st.model || '').trim()) ? 'is-on' : ''}" title="收藏当前模型">☆</button>
+                ${modelCache.message && modelCache.stationId === st.id ? `<div class="acapi-model-msg">${esc(modelCache.message)}</div>` : ''}
+                ${modelResultsHtml(st)}
             </div>
-            ${modelCache.message ? `<div class="acapi-model-msg">${esc(modelCache.message)}</div>` : ''}
-            ${modelResultsHtml(st)}
         </div>`;
 
         bind(st, meta);
@@ -215,10 +214,11 @@ export function initApiStudio({ isEnabled }) {
         const search = container.querySelector('.acapi-model-search');
         search.addEventListener('input', () => {
             searchText = search.value;
-            const star = container.querySelector('.acapi-star');
-            if (star) star.classList.toggle('is-on', st.favoriteModels.includes(searchText.trim()));
-            const results = container.querySelector('.acapi-results');
-            if (results) { results.outerHTML = modelResultsHtml(st); bindResults(st); }
+            const box = container.querySelector('.acapi-model-box');
+            const old = container.querySelector('.acapi-results');
+            const html = modelResultsHtml(st);
+            if (old) { old.outerHTML = html; bindResults(st); }
+            else if (html && box) { box.insertAdjacentHTML('beforeend', html); bindResults(st); }
         });
         search.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
@@ -226,15 +226,6 @@ export function initApiStudio({ isEnabled }) {
                 const v = search.value.trim();
                 if (v) void setModel(st, v);
             }
-        });
-        container.querySelector('.acapi-star').addEventListener('click', () => {
-            const v = (searchText || st.model || '').trim();
-            if (!v) return;
-            st.favoriteModels = st.favoriteModels.includes(v)
-                ? st.favoriteModels.filter(m => m !== v)
-                : [v, ...st.favoriteModels].slice(0, 30);
-            saveStore();
-            render();
         });
         container.querySelector('.acapi-fetch').addEventListener('click', () => void fetchModels(st));
         container.querySelectorAll('.acapi-cap[data-model]').forEach(cap => {
