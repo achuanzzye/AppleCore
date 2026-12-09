@@ -1249,6 +1249,21 @@
     margin: 0;
     padding: 0;
 }
+/* 内联搜索框别换行撑高盒子，也别自带边框画成小椭圆 */
+#WorldInfo.applecore-wi2-on .select2-search--inline {
+    float: none;
+    display: inline-block;
+    vertical-align: middle;
+}
+#WorldInfo.applecore-wi2-on .select2-search__field {
+    height: 28px !important;
+    margin: 0 !important;
+    padding: 0 2px !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+}
 #WorldInfo.applecore-wi2-on .select2-selection__choice {
     display: inline-flex !important;
     flex-direction: row-reverse !important;
@@ -1274,19 +1289,23 @@
 }
 .acwi-toolbar {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     align-items: center;
     margin-bottom: 10px;
 }
 .acwi-search {
-    flex: 1 1 auto;
+    flex: 1 1 140px;
     min-width: 0;
     height: 38px;
+    box-sizing: border-box;
 }
 .acwi-sort {
-    flex: 0 0 auto;
+    flex: 1 1 110px;
+    min-width: 0;
+    max-width: 160px;
     height: 38px;
-    width: auto;
+    box-sizing: border-box;
 }
 .acwi-new {
     flex: 0 0 auto;

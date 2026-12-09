@@ -67,7 +67,14 @@ export function initWorldbookUi({ isEnabled }) {
     let selfSaveAt = 0;
     let pollTimer = null;
 
-    const selectedBook = () => document.querySelector('#world_editor_select')?.value || '';
+    // TT 里这个 select 的 value 不是书名（旧版预览一直读不到就是栽在这），
+    // 选中项的显示文本才是书名，两边都通用
+    const selectedBook = () => {
+        const sel = document.querySelector('#world_editor_select');
+        if (!sel) return '';
+        const text = sel.options?.[sel.selectedIndex]?.text?.trim();
+        return text || sel.value || '';
+    };
 
     // ---------- 数据 ----------
 
@@ -159,7 +166,7 @@ export function initWorldbookUi({ isEnabled }) {
         }
         const list = entries().filter(matchesSearch);
         if (!list.length) {
-            listEl.innerHTML = `<div class="acwi-empty">${searchText ? '没有匹配的条目' : '这本书还没有条目，点「＋ 新条目」建一个'}</div>`;
+            listEl.innerHTML = `<div class="acwi-empty">${searchText ? '没有匹配的条目' : `「${esc(bookName)}」没有读到条目（书本身没动，切回原生看一眼）`}</div>`;
             return;
         }
         listEl.innerHTML = list.map(cardHtml).join('');
@@ -482,7 +489,7 @@ export function initWorldbookUi({ isEnabled }) {
 
     function onBookSelectChange(e) {
         if (e.target?.id !== 'world_editor_select') return;
-        void switchBook(e.target.value || '');
+        void switchBook(selectedBook());
     }
 
     async function switchBook(name) {
