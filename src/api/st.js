@@ -1,4 +1,4 @@
-// API 工作台的数据层：站子（连接配置）的存储、密钥保险箱对接、应用引擎、
+// API 工作台的数据层：连接（连接配置）的存储、密钥保险箱对接、应用引擎、
 // 模型拉取、首次接管。设计参考 st-mate 的 api-backend，但只做常用 5 个来源、
 // 不做副通道；密钥绝不明文落盘——只存 ST 保险箱的 secretId，反代密码只走
 // ST 原生 oai.proxies 槽位（按 URL 匹配），与 st-mate 同策略。
@@ -10,9 +10,9 @@ export { getCtx };
 export const SOURCES = {
     custom: {
         id: 'custom', label: '兼容 OpenAI（中转站 / 通用）', shortLabel: '通用接口',
-        hint: '各类 API 站子 / 中转 / 兼容 OpenAI 接口',
+        hint: '各类 API 连接 / 中转 / 兼容 OpenAI 接口',
         modelField: 'custom_model', modelSelectSelector: '#model_custom_select', modelInputSelector: '#custom_model_id',
-        urlMode: 'custom_url', urlSelector: '#custom_api_url_text', urlLabel: '接口地址', urlPlaceholder: 'https://接口或站子地址/v1',
+        urlMode: 'custom_url', urlSelector: '#custom_api_url_text', urlLabel: '接口地址', urlPlaceholder: 'https://接口或连接地址/v1',
         secretKey: 'api_key_custom',
     },
     claude: {
@@ -76,7 +76,7 @@ export function normalizeStation(raw, index = 0) {
     const source = SOURCE_IDS.includes(src.source) ? src.source : 'custom';
     return {
         id: typeof src.id === 'string' && src.id ? src.id : newStationId(),
-        name: typeof src.name === 'string' && src.name.trim() ? src.name.trim().slice(0, 60) : `站子 ${index + 1}`,
+        name: typeof src.name === 'string' && src.name.trim() ? src.name.trim().slice(0, 60) : `连接 ${index + 1}`,
         source,
         url: typeof src.url === 'string' ? src.url.trim() : '',
         secretId: typeof src.secretId === 'string' ? src.secretId : '',
@@ -131,12 +131,12 @@ export async function writeSecret(keyType, value, label) {
     const res = await fetch('/api/secrets/write', {
         method: 'POST',
         headers: headers(),
-        body: JSON.stringify({ key: keyType, value: clean, label: String(label || 'AppleCore 站子').slice(0, 80) }),
+        body: JSON.stringify({ key: keyType, value: clean, label: String(label || 'AppleCore 连接').slice(0, 80) }),
     });
     if (!res.ok) throw new Error(`密钥保存失败 (HTTP ${res.status})`);
     const payload = await res.json().catch(() => null);
     const id = typeof payload?.id === 'string' ? payload.id : '';
-    return { id, label: String(label || 'AppleCore 站子').slice(0, 80) };
+    return { id, label: String(label || 'AppleCore 连接').slice(0, 80) };
 }
 
 export async function rotateSecret(keyType, id) {
@@ -202,7 +202,7 @@ function ensureOption(select, value) {
     }
 }
 
-/** 把站子写进宿主聊天补全设置并同步原生控件；返回是否成功。 */
+/** 把连接写进宿主聊天补全设置并同步原生控件；返回是否成功。 */
 export function applyStation(station) {
     const ctx = getCtx();
     const oai = ctx?.chatCompletionSettings;
@@ -257,7 +257,7 @@ export function applyStation(station) {
 // ---------- 模型拉取 / 测活（/api/backends/chat-completions/status） ----------
 
 export async function fetchStationModels(station, oai) {
-    if (!station) return { ok: false, models: [], message: '未选择站子' };
+    if (!station) return { ok: false, models: [], message: '未选择连接' };
     const meta = metaOf(station);
     if (station.source === 'custom' && !station.url) {
         return { ok: false, models: [], message: '先填接口地址' };

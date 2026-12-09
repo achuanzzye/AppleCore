@@ -1,6 +1,6 @@
 // API 工作台界面：在原生 API 抽屉（#rm_api_block）里自绘，藏起原生聊天补全块
 // （#openai_api），其余 API 类型块不动。排版照用户给的 st-mate 图：
-// 当前站子条（可折叠列表）→ 摘要卡（连接/配置/默认/复制/删除）→ 当前模型区。
+// 当前连接条（可折叠列表）→ 摘要卡（连接/配置/默认/复制/删除）→ 当前模型区。
 // 数据层见 src/api/st.js。
 
 import {
@@ -42,7 +42,7 @@ export function initApiStudio({ isEnabled }) {
         if (!container || !store) return;
         const st = focused();
         if (!st) {
-            container.innerHTML = `<div class="acapi-empty">还没有站子，点右上角新建一个，或重新开关一次本模块让它接管当前连接。</div>
+            container.innerHTML = `<div class="acapi-empty">还没有连接，点右上角新建一个，或重新开关一次本模块让它接管当前连接。</div>
             <div class="acapi-head"><button type="button" class="acapi-new">＋ 新建</button></div>`;
             container.querySelector('.acapi-new').addEventListener('click', () => void createStation());
             return;
@@ -123,7 +123,7 @@ export function initApiStudio({ isEnabled }) {
         const ppOptions = postProcessingOptions(st.postProcessing);
         return `
         <div class="acapi-config">
-            <label class="acapi-field"><span>站子名称</span>
+            <label class="acapi-field"><span>连接名称</span>
                 <input type="text" class="text_pole acapi-cfg-name" value="${esc(st.name)}"></label>
             <label class="acapi-field"><span>来源</span>
                 <select class="text_pole acapi-cfg-source">
@@ -318,8 +318,8 @@ export function initApiStudio({ isEnabled }) {
 
     async function createStation() {
         const names = new Set(store.stations.map(s => s.name));
-        let name = '新站子';
-        for (let i = 2; names.has(name); i++) name = `新站子 ${i}`;
+        let name = '新连接';
+        for (let i = 2; names.has(name); i++) name = `新连接 ${i}`;
         const st = normalizeStation({ id: newStationId(), name, source: 'custom' });
         store.stations.push(st);
         store.activeId = st.id;
