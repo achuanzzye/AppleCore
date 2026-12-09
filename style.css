@@ -1254,32 +1254,52 @@
     border-radius: 8px;
 }
 #WorldInfo.applecore-wi-on .select2-container .select2-selection--multiple {
-    min-height: 34px;
+    min-height: 42px;
     border-radius: 8px;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
+    row-gap: 5px;
+    padding: 5px 6px;
+    box-sizing: border-box;
 }
 #WorldInfo.applecore-wi-on .select2-container .select2-selection__choice {
-    display: inline-flex;
-    flex-direction: row-reverse; /* × 挪到名字后面（百宝箱式） */
+    display: inline-flex !important;
+    flex-direction: row-reverse !important; /* × 挪到名字后面（百宝箱式） */
     align-items: center;
     gap: 2px;
-    height: 28px;
-    padding: 0 8px;
+    height: 30px;
+    padding: 0 6px 0 10px;
     border-radius: 6px;
     margin-top: 0;
     background: color-mix(in srgb, var(--SmartThemeBodyColor) 8%, transparent);
     border: 1px solid var(--SmartThemeBorderColor);
 }
 #WorldInfo.applecore-wi-on .select2-container .select2-selection__choice__remove {
+    position: static !important;
     background: transparent !important;
     border: none !important;
     color: inherit;
     opacity: 0.55;
-    padding: 0 1px;
-    font-size: 1.05em;
+    padding: 4px 5px;
+    margin: 0 -3px 0 0;
+    font-size: 1.15em;
     line-height: 1;
+}
+/* 内联搜索框：原生给它画了个胶囊轮廓，看着像多了个空容器——去框，只留输入能力 */
+#WorldInfo.applecore-wi-on .select2-search--inline .select2-search__field {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    height: 28px;
+    margin: 0;
+    padding: 0 2px;
+}
+/* 清空全部的 ×：放大点击区 */
+#WorldInfo.applecore-wi-on .select2-container .select2-selection__clear {
+    font-size: 1.25em;
+    padding: 4px 8px;
 }
 #world_popup.applecore-wi-on .menu_button {
     height: 34px;
@@ -1589,18 +1609,56 @@
     font-size: 1.05em;
     font-weight: 600;
 }
-#world_popup.applecore-wi-on [name="contentAndCharFilterBlock"] .justifySpaceBetween > .flex-container {
-    flex: 1 1 100%;
-    gap: 16px;
-}
-#world_popup.applecore-wi-on [name="contentAndCharFilterBlock"] .justifySpaceBetween > .flex-container > .flex-container {
-    flex: 1 1 0;
-    gap: 6px;
-    min-width: 0;
-}
 #world_popup.applecore-wi-on [name="contentAndCharFilterBlock"] label.checkbox {
     font-size: 0.95em;
     white-space: normal;
+}
+
+/* —— 「其他设置」折叠：展开态只露关键词 + 正文，其余全收在这里（JS 搬运） —— */
+.applecore-wi-fold {
+    margin-top: 2px;
+}
+.applecore-wi-fold-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 5%, transparent);
+    color: var(--SmartThemeBodyColor);
+    font-size: 0.95em;
+    font-weight: 600;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+.applecore-wi-fold-chevron {
+    opacity: 0.55;
+    transition: transform 140ms ease;
+}
+.applecore-wi-fold.is-open .applecore-wi-fold-chevron {
+    transform: rotate(180deg);
+}
+.applecore-wi-fold-body {
+    display: none;
+}
+.applecore-wi-fold.is-open .applecore-wi-fold-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 12px;
+}
+/* 递归四项搬进折叠后的排法：两列并排、可换行 */
+.applecore-wi-recursion {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+}
+.applecore-wi-recursion > .flex-container {
+    flex: 1 1 140px;
+    gap: 6px;
+    min-width: 0;
 }
 #world_popup.applecore-wi-on .world_entry_edit .select2-container {
     max-width: 100%;

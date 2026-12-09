@@ -1,6 +1,8 @@
 // 世界书列表 UI 重构（模块 worldbook-ui）：装饰层
 //
-// 路线：只装饰，不接管。绝不 patch 原生渲染、不替换列表元素、不搬原生节点。
+// 路线：只装饰，不接管渲染。绝不 patch 原生渲染、不替换列表元素；唯一的
+// DOM 搬运是把条目自己的参数块挪进条目自己的「其他设置」折叠（同子树内
+// 移动，原生按 name 在条目内查询/绑事件，搬完仍找得到）。
 // 观感目标（排版学 st-mate、配色贴原生）：
 //   1. #world_popup / #WorldInfo 加作用域类 applecore-wi-on，整页样式在
 //      style.css 该作用域下：全页控件统一 34px 高、卡片化、参数组在展开时
@@ -21,6 +23,7 @@ import { getCtx } from '../wb/st.js';
 const PILL_CLASS = 'applecore-wi-pill';
 const BADGE_CLASS = 'applecore-wi-badge';
 const PREVIEW_CLASS = 'applecore-wi-preview';
+const FOLD_CLASS = 'applecore-wi-fold';
 const MENU_ID = 'applecore_wi_state_menu';
 const STATES = {
     constant: { label: '一直生效', dot: 'is-constant' },
@@ -182,6 +185,45 @@ export function initWorldbookUi({ isEnabled }) {
         menu.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 170))}px`;
     }
 
+    // ---------- 「其他设置」折叠（展开态只露关键词 + 正文，其余全收进来） ----------
+    // 搬运原则：只在条目自己的子树内移动，原生按 name 在条目内查询/绑事件，
+    // 搬完仍找得到；原生整表重渲染后折叠随之消失，装饰时重建。
+
+    function buildFold(entry) {
+        const form = entry.querySelector('.world_entry_edit');
+        const root = form?.querySelector(':scope > .flex-container');
+        if (!root) return; // 编辑表单是点开条目才懒创建的，没建出来就先不折
+        let fold = root.querySelector(`:scope > .${FOLD_CLASS}`);
+        if (!fold) {
+            fold = document.createElement('div');
+            fold.className = FOLD_CLASS;
+            fold.innerHTML = '<button type="button" class="applecore-wi-fold-head"><span>其他设置</span><span class="applecore-wi-fold-chevron">⌄</span></button><div class="applecore-wi-fold-body"></div>';
+            root.append(fold);
+        } else if (fold !== root.lastElementChild) {
+            root.append(fold); // 永远钉在表单最底下
+        }
+        const body = fold.querySelector('.applecore-wi-fold-body');
+        const move = (el) => { if (el && el.parentElement !== body) body.append(el); };
+
+        move(entry.querySelector('.WIEnteryHeaderControls')); // 位置/深度/顺序/概率（在条目头里）
+        move(root.querySelector('[name="perEntryOverridesBlock"]')); // 扫描深度等覆盖项
+        const recursion = entry.querySelector('[name="contentAndCharFilterBlock"] .justifySpaceBetween > .flex-container');
+        if (recursion && recursion.parentElement !== body) {
+            recursion.classList.add('applecore-wi-recursion');
+            move(recursion); // 递归四项从正文标题行里抠出来
+        }
+        // 组行 / 角色过滤行 / 底部控件：把锚点所在的最顶层块整块搬
+        const topBlock = (anchor) => {
+            let el = anchor;
+            while (el && el.parentElement !== root) el = el.parentElement;
+            return el;
+        };
+        for (const sel of ['input[name="group"]', 'select[name="characterFilter"]', '[name="WIEntryBottomControls"]']) {
+            const anchor = root.querySelector(sel);
+            if (anchor && !anchor.closest(`.${FOLD_CLASS}`)) move(topBlock(anchor));
+        }
+    }
+
     // ---------- 装饰 ----------
 
     function decorateEntry(entry) {
@@ -206,6 +248,8 @@ export function initWorldbookUi({ isEnabled }) {
             preview.style.display = 'none';
             thin.after(preview);
         }
+
+        buildFold(entry);
     }
 
     function decorate() {
@@ -227,7 +271,10 @@ export function initWorldbookUi({ isEnabled }) {
         const popup = $popup();
         if (!popup || destroyed) return false;
         if (!popup.classList.contains('applecore-wi-on')) return !!popup.querySelector('#world_popup_entries_list');
-        return [...popup.querySelectorAll('#world_popup_entries_list > .world_entry')].some(e => !e.querySelector(`.${PILL_CLASS}`));
+        return [...popup.querySelectorAll('#world_popup_entries_list > .world_entry')].some(e =>
+            !e.querySelector(`.${PILL_CLASS}`)
+            // 表单已建出来但折叠还没建/位置组还没搬，也要补装饰
+            || (e.querySelector('.world_entry_edit') && (!e.querySelector(`.${FOLD_CLASS}`) || !!e.querySelector('.inline-drawer-header > .WIEnteryHeaderControls, .inline-drawer-header .WIEnteryHeaderControls'))));
     };
 
     let observerTimer = null;
@@ -290,7 +337,16 @@ export function initWorldbookUi({ isEnabled }) {
         syncBadge(entry);
     }
 
+    // 折叠头点击：只切换折叠自身，不惊动条目抽屉
+    function onFoldClick(event) {
+        const head = event.target.closest?.('.applecore-wi-fold-head');
+        if (!head) return;
+        event.stopPropagation();
+        head.closest(`.${FOLD_CLASS}`)?.classList.toggle('is-open');
+    }
+
     document.addEventListener('click', onPillClick, true);
+    document.addEventListener('click', onFoldClick);
     document.addEventListener('change', onEntrySync, true);
     document.addEventListener('input', onEntrySync, true);
     observer.observe(document.body, { childList: true, subtree: true });
@@ -301,6 +357,7 @@ export function initWorldbookUi({ isEnabled }) {
         observer.disconnect();
         clearTimeout(observerTimer);
         document.removeEventListener('click', onPillClick, true);
+        document.removeEventListener('click', onFoldClick);
         document.removeEventListener('change', onEntrySync, true);
         document.removeEventListener('input', onEntrySync, true);
         try {
@@ -312,5 +369,6 @@ export function initWorldbookUi({ isEnabled }) {
         $popup()?.classList.remove('applecore-wi-on');
         $drawer()?.classList.remove('applecore-wi-on');
         document.querySelectorAll(`.${PILL_CLASS}, .${BADGE_CLASS}, .${PREVIEW_CLASS}`).forEach(el => el.remove());
+        // 折叠不拆：模块关掉后原生重渲染会自然恢复原布局，折叠里的控件仍在条目内可用
     };
 }
