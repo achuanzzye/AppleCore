@@ -2134,6 +2134,8 @@
     transform: scale(1.25);
 }
 .accd-avatar-fg {
+    position: relative;
+    z-index: 1;
     max-width: 100%;
     max-height: 100%;
     width: auto;
