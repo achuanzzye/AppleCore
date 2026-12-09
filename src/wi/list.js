@@ -235,9 +235,12 @@ export function initWorldbookUi({ isEnabled }) {
         if (allBookNames().includes(name)) { input.value = ''; input.placeholder = '这个名字已经有了'; return; }
         try {
             await ctx.saveWorldInfo(name, { entries: {} }, true);
+            // 关键一步：刷新 ST 的书名注册表 + 选书框选项（原生新建就是这么做的，
+            // 只存文件的话新书永远不出现在任何列表里）
+            if (typeof ctx.updateWorldInfoList === 'function') await ctx.updateWorldInfoList();
         } catch { return; }
-        document.querySelector('#world_refresh')?.click();
-        setTimeout(() => { renderPanel(); void switchBook(name); }, 500);
+        renderPanel();
+        void switchBook(name);
     }
 
     async function deleteBook(name) {
@@ -255,14 +258,16 @@ export function initWorldbookUi({ isEnabled }) {
             });
             if (!res.ok) return;
         } catch { return; }
-        document.querySelector('#world_refresh')?.click();
+        // 同新建：删完刷新书名注册表，选书框选项才会同步消失
+        try { if (typeof ctx.updateWorldInfoList === 'function') await ctx.updateWorldInfoList(); } catch { /* 注册表刷新失败不挡删除结果 */ }
         if (name === bookName) {
             const rest = allBookNames().filter(n => n !== name);
             bookName = '';
             bookData = null;
-            if (rest.length) { setTimeout(() => { renderPanel(); void switchBook(rest[0]); }, 500); return; }
+            if (rest.length) { renderPanel(); void switchBook(rest[0]); return; }
         }
-        setTimeout(() => { renderPanel(); renderList(); }, 500);
+        renderPanel();
+        renderList();
     }
 
     // ---------- 渲染：工具条 + 卡片列表 ----------
