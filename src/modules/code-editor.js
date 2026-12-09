@@ -11,7 +11,8 @@ export default {
     id: 'code-editor',
     title: '代码编辑器',
     desc: '长文本框换成带语法高亮的编辑器（需先关掉 TT 自带编辑器）',
-    category: '编辑器',
+    category: '界面',
+    section: '编辑器',
     fields: [
         { key: 'worldBook', label: '世界书内容', type: 'checkbox', default: true },
         { key: 'preset', label: '预设条目编辑', type: 'checkbox', default: true },

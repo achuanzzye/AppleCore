@@ -54,6 +54,36 @@
     opacity: 1;
 }
 
+#applecore_settings .applecore_section {
+    margin: 8px 0 2px;
+}
+#applecore_settings .applecore_section_head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 4px 2px;
+    background: none;
+    border: none;
+    color: var(--SmartThemeBodyColor);
+    font-size: calc(var(--mainFontSize) * 0.85);
+    font-weight: bold;
+    opacity: 0.75;
+    cursor: pointer;
+    text-align: left;
+}
+#applecore_settings .applecore_section_head i {
+    font-size: 0.8em;
+    transition: transform 140ms ease;
+    transform: rotate(90deg);
+}
+#applecore_settings .applecore_section_closed .applecore_section_head i {
+    transform: rotate(0deg);
+}
+@media (prefers-reduced-motion: reduce) {
+    #applecore_settings .applecore_section_head i { transition: none; }
+}
+
 #applecore_settings .applecore_module {
     margin-bottom: 6px;
     padding: 4px 8px;
@@ -2091,4 +2121,239 @@
     .acapi-chev i {
         transition: none;
     }
+}
+
+/* ---------- 角色卡详情页 ---------- */
+.applecore-char-hidden {
+    display: none !important;
+}
+body.applecore-char-stage-on #rm_PinAndTabs {
+    display: none !important;
+}
+#rm_ch_create_block.applecore-char-on #avatar-and-name-block,
+#rm_ch_create_block.applecore-char-on #spoiler_free_desc,
+#rm_ch_create_block.applecore-char-on #description_div,
+#rm_ch_create_block.applecore-char-on #first_message_div,
+#rm_ch_create_block.applecore-char-on form .extension_token_counter {
+    display: none !important;
+}
+.accd {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 4px 2px 12px;
+}
+.accd-avatar-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--SmartThemeBlurTintColor);
+    padding: 10px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.accd-avatar-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 20%;
+    filter: blur(20px) brightness(0.6) saturate(1.15);
+    transform: scale(1.25);
+}
+.accd-avatar-fg {
+    position: relative;
+    z-index: 1;
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    border-radius: 9px;
+    display: block;
+}
+.accd-msg {
+    opacity: 1;
+    color: var(--SmartThemeQuoteColor);
+}
+.accd-name {
+    text-align: center;
+    font-size: 1.3em;
+    font-weight: 700;
+    line-height: 1.25;
+}
+.accd-meta {
+    text-align: center;
+    opacity: 0.65;
+    font-size: 0.9em;
+    margin-top: -6px;
+}
+.accd-actions {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+}
+.accd-actions button {
+    flex: 0 0 auto;
+    padding: 0 20px;
+    min-height: 38px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 10px;
+    background: var(--SmartThemeBlurTintColor);
+    color: var(--SmartThemeBodyColor);
+    font-size: 0.9em;
+    cursor: pointer;
+}
+.accd-adv {
+    align-self: flex-end;
+    border: none;
+    background: transparent;
+    color: var(--SmartThemeBodyColor);
+    opacity: 0.65;
+    font-size: 0.88em;
+    cursor: pointer;
+    padding: 2px 6px;
+}
+.accd-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+.accd-card {
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--SmartThemeBlurTintColor) 72%, transparent);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+.accd-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.92em;
+}
+.accd-view {
+    border: none;
+    background: transparent;
+    color: var(--SmartThemeBodyColor);
+    cursor: pointer;
+    padding: 4px 2px;
+    font-size: 0.95em;
+}
+.accd-view i {
+    transition: transform 140ms ease;
+}
+.accd-view i.is-open {
+    transform: rotate(90deg);
+}
+.accd-sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 2px 6px;
+    font-weight: 700;
+    font-size: 1.02em;
+    color: var(--SmartThemeBodyColor);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+}
+.accd-sec-meta {
+    font-weight: 400;
+    font-size: 0.85em;
+    opacity: 0.65;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+.accd-sec-meta .fa-chevron-down {
+    transition: transform 140ms ease;
+}
+.accd-sec-meta .fa-chevron-down.is-fold {
+    transform: rotate(-90deg);
+}
+.accd-fold-hidden {
+    display: none !important;
+}
+.accd-card-value {
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 9px;
+    padding: 7px 9px;
+    font-size: 0.9em;
+    opacity: 0.85;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.accd-editor {
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--SmartThemeBlurTintColor) 72%, transparent);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.accd-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 0.9em;
+}
+.accd-field select { width: 100%; }
+.accd-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.accd-chip {
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--SmartThemeBodyColor);
+    padding: 5px 11px;
+    font-size: 0.88em;
+    cursor: pointer;
+}
+.accd-chip.is-on {
+    border-color: var(--SmartThemeQuoteColor);
+    color: var(--SmartThemeQuoteColor);
+    font-weight: 600;
+}
+.accd-hint {
+    font-size: 0.85em;
+    opacity: 0.65;
+    line-height: 1.45;
+}
+.accd-editor-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.accd-save {
+    min-height: 40px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 10px;
+    background: var(--SmartThemeQuoteColor);
+    color: var(--SmartThemeBlurTintColor);
+    font-weight: 600;
+    cursor: pointer;
+}
+.accd-clear {
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--SmartThemeBodyColor);
+    cursor: pointer;
 }
