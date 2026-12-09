@@ -20,6 +20,7 @@ import regexGroups from './regex-groups.js';
 import codeEditor from './code-editor.js';
 import floorManager from './floor-manager.js';
 import worldbookManager from './worldbook-manager.js';
+import worldbookUi from './worldbook-ui.js';
 
 export const MODULES = [
     presetGroups,
@@ -27,4 +28,5 @@ export const MODULES = [
     codeEditor,
     floorManager,
     worldbookManager,
+    worldbookUi,
 ];
