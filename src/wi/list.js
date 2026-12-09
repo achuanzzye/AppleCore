@@ -134,8 +134,12 @@ export function initWorldbookUi({ isEnabled }) {
             const preview = entry.querySelector(`.${PREVIEW_CLASS}`);
             const select = entrySelect(entry);
             if (!preview || !select) return;
-            // uid 的权威载体是条目元素本身（ST 自己的排序代码就读它），select 上的只是备选
-            const uid = window.jQuery?.(entry).data('uid') ?? window.jQuery?.(select).data('uid');
+            // uid 三路兜底：条目元素的 uid 属性（ST 建条目时 attr 设置）、
+            // 条目元素的 jQuery data（ST 自己的代码读这个）、标题框的 jQuery data
+            const uid = entry.getAttribute('uid')
+                ?? window.jQuery?.(entry).data('uid')
+                ?? window.jQuery?.(entry.querySelector('textarea[name="comment"]')).data('uid')
+                ?? window.jQuery?.(select).data('uid');
             const content = uid != null ? entries[uid]?.content : null;
             const line = typeof content === 'string'
                 ? content.split('\n').map(s => s.trim()).find(s => s.length > 0) ?? ''
@@ -190,6 +194,34 @@ export function initWorldbookUi({ isEnabled }) {
     // 搬完仍找得到；原生整表重渲染后折叠随之消失，装饰时重建。
 
     const MODE_CLASS = 'applecore-wi-mode';
+    const TITLE_CLASS = 'applecore-wi-title';
+
+    /** 表单里的标题字段（照效果图）：与条目头的标题框双向同步，改动走标题框的原生事件保存。 */
+    function buildTitleField(entry, root) {
+        const comment = entry.querySelector('textarea[name="comment"]');
+        if (!comment) return;
+        let wrap = root.querySelector(`:scope > .${TITLE_CLASS}`);
+        if (!wrap) {
+            wrap = document.createElement('div');
+            wrap.className = TITLE_CLASS;
+            wrap.innerHTML = '<small>条目标题 / 备注</small>';
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'text_pole';
+            input.placeholder = '条目标题 / 备注';
+            input.addEventListener('input', () => {
+                comment.value = input.value;
+                comment.dispatchEvent(new Event('input', { bubbles: true }));
+                comment.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+            // 条目头本身是抽屉开关，表单里的输入不能冒泡惊动它（虽然不在头里，保险起见）
+            input.addEventListener('click', (e) => e.stopPropagation());
+            wrap.append(input);
+            root.prepend(wrap);
+        }
+        const input = wrap.querySelector('input');
+        if (input && document.activeElement !== input) input.value = comment.value;
+    }
 
     function syncModeSeg(entry) {
         const seg = entry.querySelector(`.${MODE_CLASS}`);
@@ -202,25 +234,28 @@ export function initWorldbookUi({ isEnabled }) {
     /** 触发方式分段钮（照效果图：表单顶部三段，点选走原生保存链，与胶囊同步）。 */
     function buildModeSeg(entry, root) {
         const select = entrySelect(entry);
-        if (!select || root.querySelector(`:scope > .${MODE_CLASS}`)) {
-            syncModeSeg(entry);
-            return;
+        if (!select) return;
+        let seg = root.querySelector(`:scope > .${MODE_CLASS}`);
+        if (!seg) {
+            seg = document.createElement('div');
+            seg.className = MODE_CLASS;
+            seg.innerHTML = '<small>触发方式</small><div class="applecore-wi-seg">'
+                + Object.entries(STATES).map(([v, s]) => `<button type="button" data-value="${v}"><span class="applecore-wi-dot ${s.dot}"></span>${s.label}</button>`).join('')
+                + '</div>';
+            seg.addEventListener('click', (e) => {
+                const btn = e.target.closest('button[data-value]');
+                if (!btn) return;
+                e.stopPropagation();
+                setState(select, btn.dataset.value);
+                syncModeSeg(entry);
+                const pill = entry.querySelector(`.${PILL_CLASS}`);
+                if (pill) syncPill(pill, select);
+            });
+            // 排在标题字段下面、关键词上面（效果图的顺序）
+            const titleWrap = root.querySelector(`:scope > .${TITLE_CLASS}`);
+            if (titleWrap) titleWrap.after(seg);
+            else root.prepend(seg);
         }
-        const seg = document.createElement('div');
-        seg.className = MODE_CLASS;
-        seg.innerHTML = '<small>触发方式</small><div class="applecore-wi-seg">'
-            + Object.entries(STATES).map(([v, s]) => `<button type="button" data-value="${v}"><span class="applecore-wi-dot ${s.dot}"></span>${s.label}</button>`).join('')
-            + '</div>';
-        seg.addEventListener('click', (e) => {
-            const btn = e.target.closest('button[data-value]');
-            if (!btn) return;
-            e.stopPropagation();
-            setState(select, btn.dataset.value);
-            syncModeSeg(entry);
-            const pill = entry.querySelector(`.${PILL_CLASS}`);
-            if (pill) syncPill(pill, select);
-        });
-        root.prepend(seg);
         syncModeSeg(entry);
     }
 
@@ -228,6 +263,7 @@ export function initWorldbookUi({ isEnabled }) {
         const form = entry.querySelector('.world_entry_edit');
         if (!form) return; // 编辑表单是点开条目才懒创建的，没建出来就先不折
         const root = form.querySelector(':scope > .flex-container') ?? form;
+        buildTitleField(entry, root);
         buildModeSeg(entry, root);
         let fold = root.querySelector(`:scope > .${FOLD_CLASS}`);
         if (!fold) {
@@ -307,25 +343,34 @@ export function initWorldbookUi({ isEnabled }) {
         const popup = $popup();
         if (!popup || destroyed) return false;
         if (!popup.classList.contains('applecore-wi-on')) return !!popup.querySelector('#world_popup_entries_list');
+        const foldTargets = ['input[name="group"]', 'select[name="characterFilter"]', '[name="WIEntryBottomControls"]', '[name="perEntryOverridesBlock"]'];
         return [...popup.querySelectorAll('#world_popup_entries_list > .world_entry')].some(e =>
             !e.querySelector(`.${PILL_CLASS}`)
             // 表单已建出来但折叠还没建/位置组还没搬，也要补装饰
-            || (e.querySelector('.world_entry_edit') && (!e.querySelector(`.${FOLD_CLASS}`) || !!e.querySelector('.inline-drawer-header .WIEnteryHeaderControls'))));
+            || (e.querySelector('.world_entry_edit') && (!e.querySelector(`.${FOLD_CLASS}`) || !!e.querySelector('.inline-drawer-header .WIEnteryHeaderControls')))
+            // 表单是分段异步建完的：晚到的块落在折叠外面的，要补搬
+            || foldTargets.some(sel => {
+                const el = e.querySelector(sel);
+                return el && !el.closest(`.${FOLD_CLASS}`);
+            }));
     };
 
-    // 表单是点开条目后异步懒建的：观察者之外，点开/收起后再补两次扫，
-    // 专门把「表单已出现但折叠还没建」的条目补上（buildFold 幂等）
+    // 表单是点开条目后异步懒建的：观察者之外，点开/收起后再补几次扫，
+    // 专门把「表单已出现但折叠还没建/块晚到」的条目补上（buildFold 幂等）
     function sweepForms() {
         if (destroyed || !isEnabled()) return;
         document.querySelectorAll('#world_popup_entries_list > .world_entry').forEach(entry => {
             if (entry.querySelector('.world_entry_edit')) buildFold(entry);
         });
+        fillPreviews();
     }
 
     function onToggleSweep(event) {
         if (!event.target.closest?.('.world_entry .inline-drawer-toggle')) return;
         setTimeout(sweepForms, 350);
         setTimeout(sweepForms, 900);
+        setTimeout(sweepForms, 1600);
+        setTimeout(sweepForms, 2500);
     }
 
     let observerTimer = null;
@@ -387,6 +432,10 @@ export function initWorldbookUi({ isEnabled }) {
         if (select && pill) syncPill(pill, select);
         syncBadge(entry);
         syncModeSeg(entry);
+        // 表单里的标题字段跟条目头标题保持一致（在表单里改的除外，那个正聚焦着）
+        const titleInput = entry.querySelector(`.${TITLE_CLASS} input`);
+        const comment = entry.querySelector('textarea[name="comment"]');
+        if (titleInput && comment && document.activeElement !== titleInput) titleInput.value = comment.value;
     }
 
     // 折叠头点击：只切换折叠自身，不惊动条目抽屉

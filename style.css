@@ -1379,13 +1379,21 @@
     font-weight: 600;
 }
 
+/* —— 列表面板（效果图：条目卡片装在一块面板里） —— */
+#world_popup.applecore-wi-on #world_popup_entries_list {
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 14px;
+    padding: 10px 10px 4px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 2.5%, transparent);
+}
+
 /* —— 条目卡 —— */
 #world_popup.applecore-wi-on .world_entry {
     border: 1px solid var(--SmartThemeBorderColor);
     border-radius: 14px;
     margin-bottom: 12px;
     overflow: hidden;
-    background: color-mix(in srgb, var(--SmartThemeBodyColor) 3%, transparent);
+    background: var(--SmartThemeBlurTintColor);
 }
 #world_popup.applecore-wi-on .world_entry .inline-drawer-header {
     padding: 10px 12px;
@@ -1410,13 +1418,15 @@
     align-self: center;
 }
 #world_popup.applecore-wi-on .WIEntryTitleAndStatus {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 8px;
     min-width: 0;
     align-items: center;
 }
+/* 标题容器整行下沉：第一行是开关+胶囊+位置标，标题独占第二行（效果图排版） */
 #world_popup.applecore-wi-on .WIEntryTitleAndStatus > .flex-container {
-    flex: 1 1 auto;
+    flex: 1 1 100%;
+    order: 3;
     min-width: 0;
 }
 #world_popup.applecore-wi-on textarea[name="comment"] {
@@ -1425,12 +1435,15 @@
     padding: 6px 10px;
     line-height: 1.4;
 }
-/* 收起态：标题就是标题——去框、加粗（展开后恢复输入框样子） */
-#world_popup.applecore-wi-on .world_entry:has(.inline-drawer-icon.down) textarea[name="comment"] {
-    border-color: transparent !important;
+/* 标题在条目头只作展示（编辑走表单里的标题字段）：永远去框、加粗、不接点击 */
+#world_popup.applecore-wi-on #world_popup_entries_list .world_entry .WIEntryTitleAndStatus textarea[name="comment"] {
+    border: none !important;
     background: transparent !important;
+    background-color: transparent !important;
     box-shadow: none !important;
     font-weight: 600;
+    pointer-events: none;
+    resize: none;
 }
 /* 展开态：条目头成一条浅色带，与表单分层（st-mate 式） */
 #world_popup.applecore-wi-on .world_entry:has(.inline-drawer-icon.up) .inline-drawer-header {
@@ -1480,8 +1493,9 @@
     transform: translateX(18px);
 }
 
-/* 位置徽章（JS 贴入，读 position/depth 现算） */
+/* 位置徽章（JS 贴入，读 position/depth 现算；与胶囊同行） */
 .applecore-wi-badge {
+    order: 2;
     flex: none;
     padding: 2px 7px;
     border: 1px solid var(--SmartThemeBorderColor);
@@ -1614,6 +1628,19 @@
     white-space: normal;
 }
 
+/* —— 表单里的标题字段（照效果图；条目头标题只展示） —— */
+.applecore-wi-title > small {
+    display: block;
+    font-size: 0.78em;
+    opacity: 0.65;
+    margin-bottom: 4px;
+}
+.applecore-wi-title input {
+    width: 100%;
+    height: 38px;
+    box-sizing: border-box;
+}
+
 /* —— 触发方式分段钮（表单顶部，照效果图；与状态胶囊同步） —— */
 .applecore-wi-mode > small {
     display: block;
@@ -1699,6 +1726,7 @@
 
 /* —— 状态胶囊（圆点 + 人话标签，按状态染淡色，学 st-mate） —— */
 .applecore-wi-pill {
+    order: 1;
     display: inline-flex;
     align-items: center;
     gap: 6px;
