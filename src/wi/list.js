@@ -286,6 +286,28 @@ export function initWorldbookUi({ isEnabled }) {
         if (!await rawDeleteBook(oldName)) return;
         try { if (typeof ctx.updateWorldInfoList === 'function') await ctx.updateWorldInfoList(); } catch { /* 注册表刷新失败不挡改名结果 */ }
         if (wasGlobal) setGlobal(newName, true);
+        // 绑定迁移：当前聊天的绑定书、当前角色的主书/附加书（走 TavernHelper，
+        // 与世界书管理同一条通道）；其他角色的附加书名单在 ST 设置内部，
+        // 助手接口只给读不给写非当前角色，这部分迁不了（原生是靠握着设置对象硬改的）
+        try {
+            const TH = window.TavernHelper;
+            if (TH) {
+                if (typeof TH.getChatWorldbookName === 'function' && typeof TH.rebindChatWorldbook === 'function'
+                    && TH.getChatWorldbookName('current') === oldName) {
+                    await TH.rebindChatWorldbook('current', newName);
+                }
+                if (typeof TH.getCharWorldbookNames === 'function' && typeof TH.rebindCharWorldbooks === 'function') {
+                    const bound = TH.getCharWorldbookNames('current');
+                    const additional = bound?.additional ?? [];
+                    if (bound && (bound.primary === oldName || additional.includes(oldName))) {
+                        await TH.rebindCharWorldbooks('current', {
+                            primary: bound.primary === oldName ? newName : bound.primary,
+                            additional: additional.map(n => (n === oldName ? newName : n)),
+                        });
+                    }
+                }
+            }
+        } catch { /* 绑定迁移失败不挡改名 */ }
         // 世界书管理在本聊天给这本书记的覆盖键跟着改名（只迁当前聊天）
         try {
             const overrides = loadChatOverrides();
