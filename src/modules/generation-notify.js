@@ -23,12 +23,11 @@ export default {
     category: '优化',
     fields: [
         {
-            key: 'sound', type: 'select', label: '提示音', default: 'bubble',
+            key: 'sound', type: 'select', label: '提示音', default: 'alert1',
             options: [
+                { value: 'alert1', label: '三全音' },
                 { value: 'bubble', label: 'Q弹气泡' },
                 { value: 'sound01', label: 'iOS · Sound01' },
-                { value: 'alert1', label: 'iOS · Alert1' },
-                { value: 'tritone', label: '三全音（合成）' },
                 { value: 'custom', label: '自定义' },
                 { value: 'none', label: '无' },
             ],
@@ -63,7 +62,7 @@ export default {
             if (now - lastFiredAt < 1500) return;
             lastFiredAt = now;
             const o = opts();
-            playSound(o.sound ?? 'bubble', { url: o.customUrl ?? '', volume: Number(o.volume ?? 1) });
+            playSound(o.sound ?? 'alert1', { url: o.customUrl ?? '', volume: Number(o.volume ?? 1) });
             if (o.systemNotify !== false && (o.backgroundOnly === false || inBackground())) {
                 const c = getCtx();
                 const name = c?.characters?.[c?.characterId]?.name;
@@ -98,7 +97,7 @@ export default {
             if (!wrap || wrap.dataset.module !== 'generation-notify') return;
             if (!/generation-notify\.(sound|volume|customUrl)$/.test(input.name || '')) return;
             const get = (key) => wrap.querySelector(`[name="generation-notify.${key}"]`)?.value ?? '';
-            playSound(get('sound') || 'bubble', { url: get('customUrl'), volume: Number(get('volume') || 1) });
+            playSound(get('sound') || 'alert1', { url: get('customUrl'), volume: Number(get('volume') || 1) });
         };
         root?.addEventListener('change', preview);
 
