@@ -2097,6 +2097,9 @@
 .applecore-char-hidden {
     display: none !important;
 }
+body.applecore-char-stage-on #rm_PinAndTabs {
+    display: none !important;
+}
 #rm_ch_create_block.applecore-char-on #avatar-and-name-block,
 #rm_ch_create_block.applecore-char-on #spoiler_free_desc,
 #rm_ch_create_block.applecore-char-on #description_div,

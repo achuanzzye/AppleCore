@@ -270,6 +270,8 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
         if (!form || !block) return;
         const hasChar = !!editedAvatar();
         block.classList.toggle('applecore-char-on', hasChar);
+        // 页眉行 #rm_PinAndTabs 是表单的兄弟节点，只能靠 body 标记 + CSS 按 id 藏
+        document.body.classList.toggle('applecore-char-stage-on', hasChar);
         if (!hasChar) { if (container) container.style.display = 'none'; return; }
         if (!container) {
             container = document.createElement('div');
@@ -280,7 +282,7 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
         ensureSections();
         // 面板刚打开的那一刻：若表单里还是上一个角色，跟随当前聊天角色
         const visible = block.offsetParent !== null;
-        if (visible && !wasPanelVisible) { lastHuntKey = ''; reconcileChatChar(); }
+        if (visible && !wasPanelVisible) reconcileChatChar();
         wasPanelVisible = visible;
         const av = editedAvatar();
         if (av !== lastAvatarSeen) { lastAvatarSeen = av; lastAvatarChangeAt = Date.now(); }
@@ -314,5 +316,6 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
         document.querySelectorAll('.accd-sec-head').forEach(h => h.remove());
         document.querySelectorAll('.accd-fold-hidden').forEach(h => h.classList.remove('accd-fold-hidden'));
         $('#rm_ch_create_block')?.classList.remove('applecore-char-on');
+        document.body.classList.remove('applecore-char-stage-on');
     };
 }
