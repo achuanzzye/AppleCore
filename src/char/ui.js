@@ -6,7 +6,7 @@ import {
     getContext, editedAvatar, editedChar, currentChatAvatar, editedAvatarSrc,
     editedCreateDateText, allBookNames, readCharBooks, writeCharBooks,
     snapshotStore, captureCurrentStates, allPresetNames, maybeApplySnapshot,
-    resetSnapshotApplyKey, toast,
+    resetSnapshotApplyKey, toast, getPresetName,
 } from './st.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -92,7 +92,10 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
         const isCurrent = char.avatar === currentChatAvatar();
 
         container.innerHTML = `
-        <img class="accd-avatar" src="${esc(editedAvatarSrc())}" alt="">
+        <div class="accd-avatar-wrap">
+            <img class="accd-avatar-bg" src="${esc(editedAvatarSrc())}" alt="">
+            <img class="accd-avatar-fg" src="${esc(editedAvatarSrc())}" alt="">
+        </div>
         <div class="accd-name">${esc(name)}</div>
         <div class="accd-meta">${esc(meta)}</div>
         <div class="accd-actions">
@@ -104,12 +107,12 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
         <div class="accd-cards">
             <div class="accd-card">
                 <div class="accd-card-head"><span><i class="fa-solid fa-globe"></i> 角色世界书</span>
-                <button type="button" class="accd-view" data-card="world">${worldOpen ? '收起' : '查看'} <i class="fa-solid fa-chevron-${worldOpen ? 'up' : 'down'}"></i></button></div>
+                <button type="button" class="accd-view" data-card="world" aria-label="展开"><i class="fa-solid fa-chevron-right ${worldOpen ? 'is-open' : ''}"></i></button></div>
                 <div class="accd-card-value">${esc(bookText)}</div>
             </div>
             <div class="accd-card">
                 <div class="accd-card-head"><span><i class="fa-solid fa-sliders"></i> 预设快照</span>
-                <button type="button" class="accd-view" data-card="preset">${presetOpen ? '收起' : '查看'} <i class="fa-solid fa-chevron-${presetOpen ? 'up' : 'down'}"></i></button></div>
+                <button type="button" class="accd-view" data-card="preset" aria-label="展开"><i class="fa-solid fa-chevron-right ${presetOpen ? 'is-open' : ''}"></i></button></div>
                 <div class="accd-card-value">${esc(snapText)}</div>
             </div>
         </div>
@@ -183,7 +186,6 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
             if (!presetName) return;
             busy = true; render();
             try {
-                const { getPresetName } = await import('../preset/st.js');
                 if (getPresetName() !== presetName) {
                     const sel = $('#settings_preset_openai');
                     const opt = [...sel.options].find(o => (o.textContent || '').trim() === presetName || o.value === presetName);
@@ -212,14 +214,13 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
     }
 
     /* ---------- 藏掉原生/TT 页眉那一坨（名字行/词符数/图标） ---------- */
+    function markHidden(el) {
+        if (el && !hiddenNodes.includes(el)) { hiddenNodes.push(el); el.classList.add('applecore-char-hidden'); }
+    }
     function hideNativeChrome() {
         if (!container) return;
-        const mark = el => {
-            if (el && !hiddenNodes.includes(el)) { hiddenNodes.push(el); el.classList.add('applecore-char-hidden'); }
-        };
-        mark(document.getElementById('avatar-and-name-block'));
-        mark(document.getElementById('spoiler_free_desc'));
-        // 从舞台往上爬几层作为搜索根（TT 的页眉可能在 #rm_ch_create_block 之外）
+        markHidden(document.getElementById('avatar-and-name-block'));
+        markHidden(document.getElementById('spoiler_free_desc'));
         let root = container;
         for (let i = 0; i < 6 && root.parentElement; i++) root = root.parentElement;
         const stageTop = container.getBoundingClientRect().top;
@@ -228,21 +229,98 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
             const r = el.getBoundingClientRect();
             return r.height > 0 && r.bottom <= stageTop + 6;
         };
-        root.querySelectorAll('div, span, small').forEach(el => {
-            if (el.closest('.accd')) return;
-            const t = (el.textContent || '').trim();
-            if (!/词符数/.test(t) || t.length > 40 || el.children.length > 3) return;
-            if (!above(el)) return;
-            // 向上找到「名字+词符数」所在的行：文本还短、且不含表单字段的那一层
+        // 用文本节点遍历找「词符数」——不挑标签、不挑层级，TT 怎么画都能逮住
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+            acceptNode: n => (/词符数|恒定的/.test(n.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+        });
+        const hits = [];
+        while (walker.nextNode()) hits.push(walker.currentNode);
+        for (const node of hits) {
+            const el = node.parentElement;
+            if (!el || el.closest('.accd') || !above(el)) continue;
             let row = el;
             for (let i = 0; i < 4 && row.parentElement && root.contains(row.parentElement); i++) {
                 const p = row.parentElement;
-                if (p.querySelector('#description_textarea, #firstmessage_textarea, .accd')) break;
+                if (p.querySelector('#description_textarea, #firstmessage_textarea') || p.closest('.accd')) break;
                 if ((p.textContent || '').trim().length > 110) break;
                 row = p;
             }
-            mark(row);
+            markHidden(row);
+        }
+    }
+
+    /* ---------- 描述/开场白：自绘标题头（跟我们的 UI 一致，可折叠） ---------- */
+    let descFold = false;
+    let fmFold = false;
+
+    function secHeadHtml(title) {
+        return `<span>${title}</span><span class="accd-sec-meta"></span>`;
+    }
+    function setSecMeta(head, n, folded) {
+        const meta = head?.querySelector('.accd-sec-meta');
+        if (meta) meta.innerHTML = `共 ${n} 字 <i class="fa-solid fa-chevron-down ${folded ? 'is-fold' : ''}"></i>`;
+    }
+    function applyDescFold(wrap) {
+        [...wrap.children].forEach(ch => {
+            if (ch.classList.contains('accd-sec-head') || ch.id === 'description_div') return;
+            ch.classList.toggle('accd-fold-hidden', descFold);
         });
+    }
+    function applyFmFold() {
+        const ta = document.getElementById('firstmessage_textarea');
+        if (!ta) return;
+        const cm = ta.parentElement?.querySelector(':scope > .applecore-cm-editor');
+        [ta, cm].forEach(el => el?.classList.toggle('accd-fold-hidden', fmFold));
+    }
+    function ensureSections() {
+        const wrap = document.getElementById('descriptionWrapper');
+        const dHead = document.getElementById('description_div');
+        if (wrap && dHead) {
+            let head = wrap.querySelector(':scope > .accd-sec-head');
+            if (!head) {
+                head = document.createElement('div');
+                head.className = 'accd-sec-head';
+                head.innerHTML = secHeadHtml('角色设定描述');
+                head.addEventListener('click', () => { descFold = !descFold; applyDescFold(wrap); setSecMeta(head, document.getElementById('description_textarea')?.value.length || 0, descFold); });
+                wrap.insertBefore(head, wrap.firstChild);
+            }
+            markHidden(dHead);
+            const counter = wrap.querySelector('[data-token-counter="description_textarea"]')?.closest('div');
+            if (counter && counter !== wrap) markHidden(counter);
+            setSecMeta(head, document.getElementById('description_textarea')?.value.length || 0, descFold);
+            applyDescFold(wrap);
+        }
+        const fmTa = document.getElementById('firstmessage_textarea');
+        const fmHead = document.getElementById('first_message_div');
+        if (fmTa && fmHead?.parentElement) {
+            const parent = fmHead.parentElement;
+            let head = parent.querySelector(':scope > .accd-sec-head');
+            if (!head) {
+                head = document.createElement('div');
+                head.className = 'accd-sec-head';
+                head.innerHTML = secHeadHtml('开场白');
+                head.addEventListener('click', () => { fmFold = !fmFold; applyFmFold(); setSecMeta(head, fmTa.value.length || 0, fmFold); });
+                parent.insertBefore(head, fmHead);
+            }
+            markHidden(fmHead);
+            const counter = document.querySelector('[data-token-counter="firstmessage_textarea"]')?.closest('div');
+            if (counter) markHidden(counter);
+            setSecMeta(head, fmTa.value.length || 0, fmFold);
+            applyFmFold();
+        }
+    }
+
+    /* ---------- 面板打开时跟随当前聊天角色（原生行为：点开是谁就是谁） ---------- */
+    let lastAvatarSeen = '';
+    let lastAvatarChangeAt = 0;
+    let wasPanelVisible = false;
+    function reconcileChatChar() {
+        const chatAvatar = currentChatAvatar();
+        if (!chatAvatar || chatAvatar === editedAvatar()) return;
+        if (Date.now() - lastAvatarChangeAt < 3000) return; // 刚从列表点选的角色优先
+        const ctx = getContext();
+        const item = document.querySelector(`.character_select[data-chid="${ctx?.characterId}"]`);
+        if (item) item.click();
     }
 
     /* ---------- 装配 ---------- */
@@ -268,6 +346,13 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
         }
         container.style.display = '';
         hideNativeChrome();
+        ensureSections();
+        // 面板刚打开的那一刻：若表单里还是上一个角色，跟随当前聊天角色
+        const visible = block.offsetParent !== null;
+        if (visible && !wasPanelVisible) reconcileChatChar();
+        wasPanelVisible = visible;
+        const av = editedAvatar();
+        if (av !== lastAvatarSeen) { lastAvatarSeen = av; lastAvatarChangeAt = Date.now(); }
         if (worldOpen || presetOpen) return; // 编辑卡打开时不整页重绘，防打断
         const t = token();
         if (t !== stageToken) { stageToken = t; render(); }
@@ -298,6 +383,8 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
         clearTimeout(advTimer);
         container?.remove();
         container = null;
+        document.querySelectorAll('.accd-sec-head').forEach(h => h.remove());
+        document.querySelectorAll('.accd-fold-hidden').forEach(h => h.classList.remove('accd-fold-hidden'));
         unhideAdvancedFields();
         $('#rm_ch_create_block')?.classList.remove('applecore-char-on');
     };

@@ -160,15 +160,23 @@ export function snapshotStore(ctx) {
     return root.charDetail;
 }
 
+/** promptManager 拿不到时的兜底：直接读 oai_settings.prompt_order（默认条目 character_id=100000）。 */
+export function oaiPromptOrder() {
+    const list = getOaiSettings()?.prompt_order;
+    if (!Array.isArray(list) || !list.length) return null;
+    const entry = list.find(e => e && e.character_id === 100000) || list[0];
+    return Array.isArray(entry?.order) ? entry.order : null;
+}
+
 /** 当前预设的条目开关表 {identifier: enabled}。 */
 export function captureCurrentStates() {
-    const order = getPromptOrder();
-    if (!Array.isArray(order)) return null;
+    const order = getPromptOrder() ?? oaiPromptOrder();
+    if (!Array.isArray(order) || !order.length) return null;
     const states = {};
     for (const e of order) {
         if (e && e.identifier) states[e.identifier] = e.enabled !== false;
     }
-    return states;
+    return Object.keys(states).length ? states : null;
 }
 
 /** 全部预设名（聊天补全预设下拉的 option 文本）。 */
@@ -218,7 +226,7 @@ export async function maybeApplySnapshot(pluginCtx) {
             if (getPresetName() !== snap.presetName) return;
             await sleep(150);
         }
-        const order = getPromptOrder();
+        const order = getPromptOrder() ?? oaiPromptOrder();
         if (!Array.isArray(order)) return;
         let changed = false;
         for (const e of order) {
@@ -252,4 +260,4 @@ export async function maybeApplySnapshot(pluginCtx) {
 
 export function resetSnapshotApplyKey() { lastAppliedKey = ''; }
 
-export { presetCtx };
+export { presetCtx, getPresetName };
