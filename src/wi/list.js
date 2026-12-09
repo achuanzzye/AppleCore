@@ -244,7 +244,7 @@ export function initWorldbookUi({ isEnabled }) {
         const ctx = getCtx();
         if (!ctx) return;
         if (globalBookNames().includes(name)) setGlobal(name, false);
-        const tryDelete = async () => {
+        try {
             const headers = typeof ctx.getRequestHeaders === 'function'
                 ? ctx.getRequestHeaders()
                 : { 'Content-Type': 'application/json' };
@@ -253,18 +253,8 @@ export function initWorldbookUi({ isEnabled }) {
                 headers,
                 body: JSON.stringify({ name }),
             });
-            return res.ok;
-        };
-        let ok = await tryDelete().catch(() => false);
-        if (!ok) {
-            // 幽灵书兜底：名单里有、文件不存在的书（删除会报 Not found），
-            // 先补写一个空书文件，再删一次，名单和文件一起清掉
-            try {
-                await ctx.saveWorldInfo(name, { entries: {} }, true);
-                ok = await tryDelete().catch(() => false);
-            } catch { /* 补写也失败就放弃，走下面的刷新 */ }
-        }
-        if (!ok) return;
+            if (!res.ok) return;
+        } catch { return; }
         document.querySelector('#world_refresh')?.click();
         if (name === bookName) {
             const rest = allBookNames().filter(n => n !== name);
