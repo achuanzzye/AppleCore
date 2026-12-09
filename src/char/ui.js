@@ -217,25 +217,35 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
     function markHidden(el) {
         if (el && !hiddenNodes.includes(el)) { hiddenNodes.push(el); el.classList.add('applecore-char-hidden'); }
     }
+    let lastHuntKey = '';
+    let lastHuntAt = 0;
     function hideNativeChrome() {
         if (!container) return;
         markHidden(document.getElementById('avatar-and-name-block'));
         markHidden(document.getElementById('spoiler_free_desc'));
-        let root = container;
-        for (let i = 0; i < 6 && root.parentElement; i++) root = root.parentElement;
+        // 全文遍历很贵：只在面板可见时、换角色时、或距上次超过 5 秒才做
+        const block = $('#rm_ch_create_block');
+        if (!block || block.offsetParent === null) return;
+        const key = editedAvatar();
+        const now = Date.now();
+        if (key === lastHuntKey && now - lastHuntAt < 5000) return;
+        lastHuntKey = key;
+        lastHuntAt = now;
+        // 搜索根只到抽屉那一层，绝不上到 body（聊天楼层里也有这些词）
+        let root = block.parentElement || block;
         const stageTop = container.getBoundingClientRect().top;
         if (!stageTop) return;
         const above = el => {
             const r = el.getBoundingClientRect();
             return r.height > 0 && r.bottom <= stageTop + 6;
         };
-        // 用文本节点遍历找「词符数」——不挑标签、不挑层级，TT 怎么画都能逮住
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
             acceptNode: n => (/词符数|恒定的/.test(n.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
         });
-        const hits = [];
-        while (walker.nextNode()) hits.push(walker.currentNode);
-        for (const node of hits) {
+        let seen = 0;
+        let node;
+        while ((node = walker.nextNode()) && seen < 5) {
+            seen++;
             const el = node.parentElement;
             if (!el || el.closest('.accd') || !above(el)) continue;
             let row = el;
@@ -349,7 +359,7 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
         ensureSections();
         // 面板刚打开的那一刻：若表单里还是上一个角色，跟随当前聊天角色
         const visible = block.offsetParent !== null;
-        if (visible && !wasPanelVisible) reconcileChatChar();
+        if (visible && !wasPanelVisible) { lastHuntKey = ''; reconcileChatChar(); }
         wasPanelVisible = visible;
         const av = editedAvatar();
         if (av !== lastAvatarSeen) { lastAvatarSeen = av; lastAvatarChangeAt = Date.now(); }
@@ -365,7 +375,12 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
         on('CHAT_CHANGED', () => void maybeApplySnapshot(pluginCtx));
     }
 
-    const observer = new MutationObserver(() => { ensure(); hideAdvancedFieldsSoon(); });
+    let ensureTimer = null;
+    const observer = new MutationObserver(() => {
+        hideAdvancedFieldsSoon();
+        if (ensureTimer) return;
+        ensureTimer = setTimeout(() => { ensureTimer = null; ensure(); }, 300);
+    });
     let advTimer = null;
     function hideAdvancedFieldsSoon() {
         if (!isEnabled() || !$('#character_popup')) return;
