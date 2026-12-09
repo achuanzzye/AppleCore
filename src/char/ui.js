@@ -92,10 +92,6 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
         const isCurrent = char.avatar === currentChatAvatar();
 
         container.innerHTML = `
-        <div class="accd-toprow">
-            <button type="button" class="accd-back"><i class="fa-solid fa-chevron-left"></i> 返回</button>
-            <button type="button" class="accd-fav ${char.fav ? 'is-fav' : ''}" title="收藏"><i class="fa-solid fa-star"></i></button>
-        </div>
         <img class="accd-avatar" src="${esc(editedAvatarSrc())}" alt="">
         <div class="accd-name">${esc(name)}</div>
         <div class="accd-meta">${esc(meta)}</div>
@@ -160,8 +156,6 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
     }
 
     function bind(char) {
-        container.querySelector('.accd-back').addEventListener('click', () => clickNative('#rm_button_back'));
-        container.querySelector('.accd-fav').addEventListener('click', () => { clickNative('#favorite_button'); setTimeout(render, 350); });
         container.querySelector('.accd-adv').addEventListener('click', () => { clickNative('#advanced_div'); setTimeout(hideAdvancedFields, 350); });
         const acts = { export: () => clickNative('#export_button'), replace: () => dropdownAction('replace_update'), rename: () => dropdownAction('renameCharButton'), avatar: () => clickNative('#add_avatar_button') };
         container.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => acts[b.dataset.act]?.()));
@@ -217,6 +211,29 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
         });
     }
 
+    /* ---------- 藏掉原生页眉那一坨（名字输入行/词符数/收藏与眼睛图标） ---------- */
+    function hideNativeChrome() {
+        const block = $('#rm_ch_create_block');
+        if (!block) return;
+        const mark = el => {
+            if (el && !hiddenNodes.includes(el)) { hiddenNodes.push(el); el.classList.add('applecore-char-hidden'); }
+        };
+        mark(document.getElementById('avatar-and-name-block'));
+        mark(document.getElementById('spoiler_free_desc'));
+        // TT 自绘页眉：含「恒定的」词符数小块，且位于描述区之前 —— 藏它所在的行容器
+        const desc = document.getElementById('descriptionWrapper');
+        if (desc) {
+            block.querySelectorAll('div, span').forEach(el => {
+                if (el.closest('.accd') || el.closest('#descriptionWrapper') || el.closest('form')) return;
+                if (!/恒定的/.test(el.textContent || '') || el.children.length > 2) return;
+                if (!(el.compareDocumentPosition(desc) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+                let row = el;
+                for (let i = 0; i < 3 && row.parentElement && row.parentElement !== block; i++) row = row.parentElement;
+                mark(row);
+            });
+        }
+    }
+
     /* ---------- 装配 ---------- */
     function token() {
         const char = editedChar();
@@ -239,6 +256,7 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
             form.insertBefore(container, form.firstChild);
         }
         container.style.display = '';
+        hideNativeChrome();
         if (worldOpen || presetOpen) return; // 编辑卡打开时不整页重绘，防打断
         const t = token();
         if (t !== stageToken) { stageToken = t; render(); }

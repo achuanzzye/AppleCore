@@ -373,8 +373,14 @@ export async function adoptInitialStations(store) {
     saveStore();
 }
 
-/** 宿主当前连接状态（读原生状态文本，隐藏块里也在更新）。 */
+/** 宿主当前连接状态：优先 getContext().onlineStatus（权威值），再退回原生状态文本。 */
 export function hostOnlineState() {
+    try {
+        const s = window.SillyTavern?.getContext?.()?.onlineStatus;
+        if (typeof s === 'string' && s) {
+            return { ready: s !== 'no_connection', text: s };
+        }
+    } catch { /* 退回文本 */ }
     const text = document.querySelector('#openai_api .online_status_text')?.textContent?.trim() || '';
     if (!text) return { ready: false, text: '' };
     const ready = !/not connected|no connection|未连接|无连接/i.test(text);

@@ -22,6 +22,7 @@ export function initApiStudio({ isEnabled }) {
     let configOpen = false;
     let searchText = '';
     let modelCache = { stationId: '', models: [], message: '' };
+    let lastOkStationId = '';
     let modelsOpen = true;
     let busy = false;
 
@@ -35,7 +36,8 @@ export function initApiStudio({ isEnabled }) {
 
     function statusHtml() {
         const st = hostOnlineState();
-        return `<span class="acapi-dot ${st.ready ? 'is-ready' : ''}"></span><span class="acapi-status-text">${st.ready ? '已就绪' : '未连接'}</span>`;
+        const ready = st.ready || (!!focused() && lastOkStationId === focused().id);
+        return `<span class="acapi-dot ${ready ? 'is-ready' : ''}"></span><span class="acapi-status-text">${ready ? '已就绪' : '未连接'}</span>`;
     }
 
     function render() {
@@ -349,6 +351,7 @@ export function initApiStudio({ isEnabled }) {
         const oai = getCtx()?.chatCompletionSettings;
         const res = await fetchStationModels(st, oai);
         modelCache = { stationId: st.id, models: res.models, message: res.ok ? `连接就绪 · ${res.message}` : res.message };
+        if (res.ok) lastOkStationId = st.id;
         if (res.models.length) modelsOpen = true;
         busy = false;
         render();
@@ -361,6 +364,7 @@ export function initApiStudio({ isEnabled }) {
         const oai = getCtx()?.chatCompletionSettings;
         const res = await fetchStationModels(st, oai);
         modelCache = { stationId: st.id, models: res.models, message: res.message };
+        if (res.ok) lastOkStationId = st.id;
         if (res.models.length) modelsOpen = true;
         busy = false;
         render();
