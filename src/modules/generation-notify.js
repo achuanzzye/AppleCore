@@ -26,7 +26,9 @@ export default {
             key: 'sound', type: 'select', label: '提示音', default: 'bubble',
             options: [
                 { value: 'bubble', label: 'Q弹气泡' },
-                { value: 'tritone', label: '三全音' },
+                { value: 'sound01', label: 'iOS · Sound01' },
+                { value: 'alert1', label: 'iOS · Alert1' },
+                { value: 'tritone', label: '三全音（合成）' },
                 { value: 'custom', label: '自定义' },
                 { value: 'none', label: '无' },
             ],

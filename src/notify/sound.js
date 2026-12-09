@@ -1,5 +1,7 @@
-// 提示音引擎：三全音（WebAudio 现场合成）/ Q弹气泡（内嵌 mp3）/ 自定义 URL
+// 提示音引擎：三全音（WebAudio 现场合成）/ Q弹气泡（内嵌 mp3）/ iOS 系统音（内嵌）/ 自定义 URL
 import { BUBBLE_MP3 } from './bubble-data.js';
+import { SOUND01_MP3 } from './sound01-data.js';
+import { ALERT1_MP3 } from './alert1-data.js';
 
 let actx = null;
 function audioContext() {
@@ -50,6 +52,8 @@ export function playSound(kind, { url = '', volume = 1 } = {}) {
     if (kind === 'none') return;
     if (kind === 'tritone') { playTriTone(volume); return; }
     if (kind === 'bubble') { playFile(BUBBLE_MP3, volume); return; }
+    if (kind === 'sound01') { playFile(SOUND01_MP3, volume); return; }
+    if (kind === 'alert1') { playFile(ALERT1_MP3, volume); return; }
     if (kind === 'custom' && url) { playFile(url, volume); return; }
     if (kind === 'custom') playTriTone(volume); // 自定义没填地址时兜底
 }
