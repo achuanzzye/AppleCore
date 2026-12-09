@@ -22,6 +22,7 @@ export function initApiStudio({ isEnabled }) {
     let configOpen = false;
     let searchText = '';
     let modelCache = { stationId: '', models: [], message: '' };
+    let modelsOpen = true;
     let busy = false;
 
     const focused = () => store?.stations.find(s => s.id === store.activeId) ?? store?.stations[0] ?? null;
@@ -93,23 +94,29 @@ export function initApiStudio({ isEnabled }) {
                 ${st.favoriteModels.filter(m => m !== st.model).map(m => `
                     <span class="acapi-cap" data-model="${esc(m)}">${esc(m)}<button type="button" class="acapi-cap-x" data-model="${esc(m)}" aria-label="取消收藏">×</button></span>`).join('')}
             </div>
-            <div class="acapi-model-box">
-                <input type="search" class="text_pole acapi-model-search" placeholder="搜索模型，或输入模型名后回车" value="${esc(searchText)}">
-                ${modelCache.message && modelCache.stationId === st.id ? `<div class="acapi-model-msg">${esc(modelCache.message)}</div>` : ''}
-                ${modelResultsHtml(st)}
-            </div>
+            <input type="search" class="text_pole acapi-model-search" placeholder="搜索模型，或输入模型名后回车" value="${esc(searchText)}">
+            ${modelCache.message && modelCache.stationId === st.id ? `<div class="acapi-model-msg">${esc(modelCache.message)}</div>` : ''}
+            ${modelsBlockHtml(st)}
         </div>`;
 
         bind(st, meta);
     }
 
-    function modelResultsHtml(st) {
+    function modelsBlockHtml(st) {
         if (modelCache.stationId !== st.id || !modelCache.models.length) return '';
         const q = searchText.trim().toLowerCase();
-        const list = modelCache.models.filter(m => !q || m.toLowerCase().includes(q)).slice(0, 40);
-        if (!list.length) return '<div class="acapi-model-msg">没有匹配的模型</div>';
-        return `<div class="acapi-results">${list.map(m => `
-            <button type="button" class="acapi-result ${m === st.model ? 'is-current' : ''}" data-model="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
+        const filtered = modelCache.models.filter(m => !q || m.toLowerCase().includes(q));
+        const list = filtered.slice(0, 60);
+        return `<div class="acapi-models-block">
+            <button type="button" class="acapi-models-fold">
+                <span>${q ? `匹配 ${filtered.length} 个模型` : `全部 ${modelCache.models.length} 个模型`}</span>
+                <span class="acapi-chev ${modelsOpen ? 'is-open' : ''}"><i class="fa-solid fa-chevron-down"></i></span>
+            </button>
+            ${modelsOpen ? (list.length
+                ? `<div class="acapi-results">${list.map(m => `
+                    <button type="button" class="acapi-result ${m === st.model ? 'is-current' : ''}" data-model="${esc(m)}">${esc(m)}</button>`).join('')}</div>`
+                : '<div class="acapi-model-msg">没有匹配的模型</div>') : ''}
+        </div>`;
     }
 
     function configHtml(st, meta) {
@@ -214,11 +221,8 @@ export function initApiStudio({ isEnabled }) {
         const search = container.querySelector('.acapi-model-search');
         search.addEventListener('input', () => {
             searchText = search.value;
-            const box = container.querySelector('.acapi-model-box');
-            const old = container.querySelector('.acapi-results');
-            const html = modelResultsHtml(st);
-            if (old) { old.outerHTML = html; bindResults(st); }
-            else if (html && box) { box.insertAdjacentHTML('beforeend', html); bindResults(st); }
+            const old = container.querySelector('.acapi-models-block');
+            if (old) { old.outerHTML = modelsBlockHtml(st); bindResults(st); }
         });
         search.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
@@ -247,6 +251,11 @@ export function initApiStudio({ isEnabled }) {
     function bindResults(st) {
         container.querySelectorAll('.acapi-result').forEach(btn => {
             btn.addEventListener('click', () => void setModel(st, btn.dataset.model));
+        });
+        container.querySelector('.acapi-models-fold')?.addEventListener('click', () => {
+            modelsOpen = !modelsOpen;
+            const old = container.querySelector('.acapi-models-block');
+            if (old) { old.outerHTML = modelsBlockHtml(st); bindResults(st); }
         });
     }
 
@@ -340,6 +349,7 @@ export function initApiStudio({ isEnabled }) {
         const oai = getCtx()?.chatCompletionSettings;
         const res = await fetchStationModels(st, oai);
         modelCache = { stationId: st.id, models: res.models, message: res.ok ? `连接就绪 · ${res.message}` : res.message };
+        if (res.models.length) modelsOpen = true;
         busy = false;
         render();
     }
@@ -351,6 +361,7 @@ export function initApiStudio({ isEnabled }) {
         const oai = getCtx()?.chatCompletionSettings;
         const res = await fetchStationModels(st, oai);
         modelCache = { stationId: st.id, models: res.models, message: res.message };
+        if (res.models.length) modelsOpen = true;
         busy = false;
         render();
     }
