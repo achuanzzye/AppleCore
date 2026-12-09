@@ -1219,3 +1219,118 @@
     border-color: transparent !important;
     color: #fff !important;
 }
+
+/* ================= 世界书界面（worldbook-ui） =================
+   作用域只在 #world_popup.applecore-wi-on 下：模块关掉类一摘，全部还原原生。
+   排版目标：参数组换行落到第二行、卡片留白加大（治横滚 + 治拥挤），
+   控件语言仍用酒馆主题变量，外观贴原生。 */
+
+/* 抽屉与列表先兜底不横滚 */
+#world_popup.applecore-wi-on {
+    overflow-x: hidden;
+}
+#world_popup.applecore-wi-on #world_popup_entries_list {
+    overflow-x: hidden;
+}
+
+/* 条目卡之间拉开距离 */
+#world_popup.applecore-wi-on .world_entry {
+    margin-bottom: 10px;
+}
+
+/* 条目头：整行允许换行，标题行不再被参数挤没 */
+#world_popup.applecore-wi-on .world_entry_thin_controls {
+    flex-wrap: wrap;
+    row-gap: 6px;
+}
+#world_popup.applecore-wi-on .WIEntryTitleAndStatus {
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+}
+#world_popup.applecore-wi-on .WIEntryTitleAndStatus > .flex-container {
+    min-width: 0;
+}
+#world_popup.applecore-wi-on textarea[name="comment"] {
+    min-width: 0;
+}
+
+/* 原生状态下拉（🔵🟢🔗）藏起来，状态胶囊接管；
+   向量态在胶囊菜单里可选，三态一个不少 */
+#world_popup.applecore-wi-on select[name="entryStateSelector"] {
+    display: none !important;
+}
+
+/* 编辑表单：各行允许换行分层，数字框收窄，select2 不撑爆容器 */
+#world_popup.applecore-wi-on .world_entry_edit .flex-container {
+    flex-wrap: wrap;
+}
+#world_popup.applecore-wi-on .world_entry_edit input[type="number"] {
+    max-width: 5em;
+}
+#world_popup.applecore-wi-on .world_entry_edit .select2-container {
+    max-width: 100%;
+}
+#world_popup.applecore-wi-on .WIEntryContentAndMemo {
+    flex-wrap: wrap !important; /* 原生是 nowrap !important，同格覆盖 */
+}
+
+/* —— 状态胶囊（学 st-mate 的按钮化：圆点 + 人话标签） —— */
+.applecore-wi-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 999px;
+    background: var(--SmartThemeBlurTintColor);
+    color: var(--SmartThemeBodyColor);
+    font-size: 0.85em;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+    flex: none;
+}
+.applecore-wi-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex: none;
+}
+.applecore-wi-dot.is-constant {
+    background: #58a6ff;
+}
+.applecore-wi-dot.is-keyword {
+    background: #57ab5a;
+}
+.applecore-wi-dot.is-vector {
+    background: #a371f7;
+}
+
+/* —— 三态菜单（向量条目改状态用） —— */
+#applecore_wi_state_menu {
+    position: fixed;
+    z-index: 10020;
+    min-width: 150px;
+    padding: 4px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 8px;
+    background: var(--SmartThemeBlurTintColor);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+.applecore-wi-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 5px;
+    color: var(--SmartThemeBodyColor);
+    cursor: pointer;
+}
+.applecore-wi-menu-item:hover {
+    background: var(--SmartThemeQuoteColor);
+}
+.applecore-wi-menu-check {
+    margin-left: auto;
+    opacity: 0.8;
+}
