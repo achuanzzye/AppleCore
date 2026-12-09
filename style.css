@@ -1312,6 +1312,31 @@
     border-color: #c0392b;
     color: #fff;
 }
+.acwi-rename-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 10px;
+}
+.acwi-rename-row[hidden] {
+    display: none;
+}
+.acwi-rename-row input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 36px;
+    box-sizing: border-box;
+}
+.acwi-rename-row button {
+    flex: none;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 9px;
+    background: var(--SmartThemeBlurTintColor);
+    color: var(--SmartThemeBodyColor);
+    cursor: pointer;
+}
 .acwi-chips {
     display: flex;
     flex-wrap: wrap;
