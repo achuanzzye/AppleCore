@@ -140,6 +140,7 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
         </div>`;
     }
 
+    let presetMsg = '';
     function presetEditorHtml(char, snap) {
         const presets = allPresetNames();
         const selected = snap?.presetName || (presets.includes($('#settings_preset_openai')?.selectedOptions?.[0]?.textContent?.trim() || '') ? $('#settings_preset_openai').selectedOptions[0].textContent.trim() : presets[0] || '');
@@ -151,6 +152,7 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
             <div class="accd-hint">${snap
                 ? `已存快照：${esc(snap.presetName)} 的 ${Object.keys(snap.states || {}).length} 条开关${snap.updatedAt ? ` · ${esc(String(snap.updatedAt).slice(0, 10))}` : ''}。打开这个角色的聊天时会自动切预设并恢复。`
                 : '跟随默认：打开这个角色时不动预设。拍快照 = 记住所选预设现在的条目开关。'}</div>
+            ${presetMsg ? `<div class="accd-hint accd-msg">${esc(presetMsg)}</div>` : ''}
             <div class="accd-editor-actions">
                 <button type="button" class="accd-save accd-capture" ${busy ? 'disabled' : ''}>拍快照（用该预设当前开关）</button>
                 ${snap ? '<button type="button" class="accd-clear">清除快照</button>' : ''}
@@ -182,13 +184,15 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
 
         const capture = container.querySelector('.accd-capture');
         if (capture) capture.addEventListener('click', async () => {
-            const presetName = container.querySelector('.accd-snap-preset').value;
-            if (!presetName) return;
-            busy = true; render();
+            const presetName = container.querySelector('.accd-snap-preset')?.value;
+            if (!presetName || busy) return;
+            busy = true;
+            presetMsg = '正在拍快照…';
+            render();
             try {
                 if (getPresetName() !== presetName) {
                     const sel = $('#settings_preset_openai');
-                    const opt = [...sel.options].find(o => (o.textContent || '').trim() === presetName || o.value === presetName);
+                    const opt = sel ? [...sel.options].find(o => (o.textContent || '').trim() === presetName || o.value === presetName) : null;
                     if (opt) {
                         sel.value = opt.value;
                         if (window.jQuery) window.jQuery(sel).trigger('change'); else sel.dispatchEvent(new Event('change', { bubbles: true }));
@@ -196,12 +200,15 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
                     }
                 }
                 const states = captureCurrentStates();
-                if (!states) { toast('没读到预设条目，稍后再试', 'error'); return; }
-                const s = store(); if (!s) return;
+                if (!states) { presetMsg = '没读到这个预设的条目开关（预设管理器和设置里都没读到），先去预设页打开一次这个预设再回来拍。'; return; }
+                const s = store();
+                if (!s) { presetMsg = '存不了：插件设置不可用。'; return; }
                 s.snapshots[editedAvatar()] = { presetName, states, updatedAt: new Date().toISOString() };
                 saveStore();
                 resetSnapshotApplyKey();
-                toast('快照已保存', 'success');
+                presetMsg = `已保存：${presetName} 的 ${Object.keys(states).length} 条开关。`;
+            } catch (e) {
+                presetMsg = `拍快照失败：${e?.message || e}`;
             } finally { busy = false; render(); }
         });
         const clear = container.querySelector('.accd-clear');
@@ -231,13 +238,22 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
         if (key === lastHuntKey && now - lastHuntAt < 5000) return;
         lastHuntKey = key;
         lastHuntAt = now;
-        // 搜索根只到抽屉那一层，绝不上到 body（聊天楼层里也有这些词）
-        let root = block.parentElement || block;
-        const stageTop = container.getBoundingClientRect().top;
-        if (!stageTop) return;
-        const above = el => {
-            const r = el.getBoundingClientRect();
-            return r.height > 0 && r.bottom <= stageTop + 6;
+        // 搜索根：从抽屉往上爬，但绝不爬进含聊天楼层的祖先（那里也有这些词）
+        let root = block;
+        for (let i = 0; i < 8 && root.parentElement && root.parentElement !== document.body; i++) {
+            const up = root.parentElement;
+            if (up.querySelector('#chat')) break;
+            root = up;
+        }
+        const hideRowOf = el => {
+            let row = el;
+            for (let i = 0; i < 4 && row.parentElement && root.contains(row.parentElement); i++) {
+                const p = row.parentElement;
+                if (p.querySelector('#description_textarea, #firstmessage_textarea') || p.closest('.accd')) break;
+                if ((p.textContent || '').trim().length > 110) break;
+                row = p;
+            }
+            markHidden(row);
         };
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
             acceptNode: n => (/词符数|恒定的/.test(n.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
@@ -247,15 +263,23 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
         while ((node = walker.nextNode()) && seen < 5) {
             seen++;
             const el = node.parentElement;
-            if (!el || el.closest('.accd') || !above(el)) continue;
-            let row = el;
-            for (let i = 0; i < 4 && row.parentElement && root.contains(row.parentElement); i++) {
-                const p = row.parentElement;
-                if (p.querySelector('#description_textarea, #firstmessage_textarea') || p.closest('.accd')) break;
-                if ((p.textContent || '').trim().length > 110) break;
-                row = p;
+            if (!el || el.closest('.accd')) continue;
+            hideRowOf(el);
+        }
+        // 名字若是单独一行（与词符数分行画），按全等文本再逮一次
+        const nm = (editedChar()?.name || '').trim();
+        if (nm) {
+            const w2 = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+                acceptNode: n => ((n.nodeValue || '').trim() === nm ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+            });
+            let n2;
+            let c2 = 0;
+            while ((n2 = w2.nextNode()) && c2 < 3) {
+                c2++;
+                const el = n2.parentElement;
+                if (!el || el.closest('.accd')) continue;
+                hideRowOf(el);
             }
-            markHidden(row);
         }
     }
 
