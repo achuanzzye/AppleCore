@@ -68,12 +68,13 @@ export function initWorldbookUi({ isEnabled }) {
     let pollTimer = null;
 
     // TT 里这个 select 的 value 不是书名（旧版预览一直读不到就是栽在这），
-    // 选中项的显示文本才是书名，两边都通用
+    // 选中项的显示文本才是书名，两边都通用；占位项（--- 选择以编辑 ---）不算书
+    const isPlaceholder = (text) => !text || text.startsWith('---');
     const selectedBook = () => {
         const sel = document.querySelector('#world_editor_select');
         if (!sel) return '';
         const text = sel.options?.[sel.selectedIndex]?.text?.trim();
-        return text || sel.value || '';
+        return isPlaceholder(text) ? '' : text;
     };
 
     // ---------- 数据 ----------
@@ -123,7 +124,7 @@ export function initWorldbookUi({ isEnabled }) {
     // ---------- 书单 / 全局名单（都读原生 select 的选项文本） ----------
 
     const allBookNames = () => [...(document.querySelector('#world_editor_select')?.options ?? [])]
-        .map(o => o.text.trim()).filter(Boolean);
+        .map(o => o.text.trim()).filter(t => !isPlaceholder(t));
     const globalBookNames = () => [...(document.querySelector('#world_info')?.selectedOptions ?? [])]
         .map(o => o.text.trim()).filter(Boolean);
     const panelSignature = () => `${allBookNames().join('|')}#${globalBookNames().join('|')}#${bookName}`;
@@ -165,6 +166,7 @@ export function initWorldbookUi({ isEnabled }) {
         <div class="acwi-current">
             <span>当前查看：</span>
             <select class="acwi-bookselect">
+                ${books.includes(bookName) ? '' : '<option selected>--- 选择以编辑 ---</option>'}
                 ${books.map(n => `<option ${n === bookName ? 'selected' : ''}>${esc(n)}</option>`).join('')}
             </select>
         </div>`;
@@ -281,13 +283,14 @@ export function initWorldbookUi({ isEnabled }) {
         <div class="acwi-list"></div>`;
         container.querySelector('.acwi-search').addEventListener('input', (e) => {
             searchText = e.target.value;
-            renderList(false);
+            renderList();
         });
         container.querySelector('.acwi-sort').addEventListener('change', (e) => {
             sortMode = e.target.value;
             renderList();
         });
         container.querySelector('.acwi-new').addEventListener('click', () => void createEntry());
+        renderPanel(); // 壳重建后把面板一并填回去（renderList 会重建壳，别让面板变空盒子）
     }
 
     function matchesSearch(entry) {
@@ -298,9 +301,9 @@ export function initWorldbookUi({ isEnabled }) {
             || String(entry.content || '').toLowerCase().includes(q);
     }
 
-    function renderList(rebuildShell = true) {
+    function renderList() {
         if (!container) return;
-        if (rebuildShell || !container.querySelector('.acwi-list')) renderShell();
+        if (!container.querySelector('.acwi-list')) renderShell();
         const listEl = container.querySelector('.acwi-list');
         if (!bookName) {
             listEl.innerHTML = '<div class="acwi-empty">先在上面选一本世界书</div>';
