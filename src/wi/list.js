@@ -154,11 +154,6 @@ export function initWorldbookUi({ isEnabled }) {
             <button type="button" class="acwi-create-btn">新建</button>
         </div>
         <div class="acwi-books" hidden></div>
-        <div class="acwi-create-row" hidden>
-            <input type="text" class="text_pole acwi-create-input" placeholder="新世界书的名字">
-            <button type="button" class="acwi-create-go">创建</button>
-            <button type="button" class="acwi-create-cancel">取消</button>
-        </div>
         ${globals.length ? `<div class="acwi-chips">${globals.map(n => `
             <button type="button" class="acwi-chip ${n === bookName ? 'is-current' : ''}" data-book="${esc(n)}">
                 <span class="acwi-chip-dot"></span>${esc(n)}<span class="acwi-chip-tag">全局开启</span>
@@ -178,15 +173,7 @@ export function initWorldbookUi({ isEnabled }) {
         panel.querySelector('.acwi-import-btn').addEventListener('click', () => {
             document.querySelector('#world_import_button')?.click();
         });
-        panel.querySelector('.acwi-create-btn').addEventListener('click', () => {
-            const row = panel.querySelector('.acwi-create-row');
-            row.hidden = !row.hidden;
-            if (!row.hidden) row.querySelector('input')?.focus();
-        });
-        panel.querySelector('.acwi-create-cancel').addEventListener('click', () => {
-            panel.querySelector('.acwi-create-row').hidden = true;
-        });
-        panel.querySelector('.acwi-create-go').addEventListener('click', () => void createBook());
+        panel.querySelector('.acwi-create-btn').addEventListener('click', () => void createBook());
         panel.querySelectorAll('.acwi-chip').forEach(chip => {
             chip.addEventListener('click', () => void switchBook(chip.dataset.book));
         });
@@ -228,11 +215,12 @@ export function initWorldbookUi({ isEnabled }) {
     }
 
     async function createBook() {
-        const input = container.querySelector('.acwi-create-input');
-        const name = input?.value?.trim();
         const ctx = getCtx();
-        if (!name || !ctx || typeof ctx.saveWorldInfo !== 'function') return;
-        if (allBookNames().includes(name)) { input.value = ''; input.placeholder = '这个名字已经有了'; return; }
+        if (!ctx || typeof ctx.saveWorldInfo !== 'function') return;
+        // 一步新建：自动取没被占用的名字（新世界书 / 新世界书 2 / …），建完直接切过去
+        const books = allBookNames();
+        let name = '新世界书';
+        for (let i = 2; books.includes(name); i++) name = `新世界书 ${i}`;
         try {
             await ctx.saveWorldInfo(name, { entries: {} }, true);
             // 关键一步：刷新 ST 的书名注册表 + 选书框选项（原生新建就是这么做的，
