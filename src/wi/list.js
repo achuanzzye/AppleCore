@@ -131,7 +131,8 @@ export function initWorldbookUi({ isEnabled }) {
             const preview = entry.querySelector(`.${PREVIEW_CLASS}`);
             const select = entrySelect(entry);
             if (!preview || !select) return;
-            const uid = window.jQuery?.(select).data('uid');
+            // uid 的权威载体是条目元素本身（ST 自己的排序代码就读它），select 上的只是备选
+            const uid = window.jQuery?.(entry).data('uid') ?? window.jQuery?.(select).data('uid');
             const content = uid != null ? entries[uid]?.content : null;
             const line = typeof content === 'string'
                 ? content.split('\n').map(s => s.trim()).find(s => s.length > 0) ?? ''
