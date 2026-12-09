@@ -152,12 +152,17 @@ export async function mergeCharacter(char, patch) {
 
 /* ---------------- 预设快照 ---------------- */
 
-export function snapshotStore(ctx) {
-    const root = ctx?.extensionSettings?.AppleCore;
+export function snapshotStore() {
+    // 注意：必须走 SillyTavern 上下文的 extensionSettings（插件模块 ctx 的同名字段不是这个对象）
+    const root = getContext()?.extensionSettings?.AppleCore;
     if (!root) return null;
     if (!root.charDetail || typeof root.charDetail !== 'object') root.charDetail = { snapshots: {} };
     if (!root.charDetail.snapshots || typeof root.charDetail.snapshots !== 'object') root.charDetail.snapshots = {};
     return root.charDetail;
+}
+
+export function saveSnapshotStore() {
+    try { getContext()?.saveSettingsDebounced?.(); } catch { /* ignore */ }
 }
 
 /** promptManager 拿不到时的兜底：直接读 oai_settings.prompt_order（默认条目 character_id=100000）。 */
@@ -208,11 +213,11 @@ let lastAppliedKey = '';
  * 若当前聊天角色绑了快照：切到绑定预设 + 按快照恢复条目开关。
  * key 防重复：同一聊天 + 同一份快照只应用一次。
  */
-export async function maybeApplySnapshot(pluginCtx) {
+export async function maybeApplySnapshot() {
     if (applying || isGenerating()) return;
     const avatar = currentChatAvatar();
     if (!avatar) return;
-    const store = snapshotStore(pluginCtx);
+    const store = snapshotStore();
     const snap = store?.snapshots?.[avatar];
     if (!snap || !snap.presetName || !snap.states) return;
     const chatId = String(getContext()?.chatId ?? '');
