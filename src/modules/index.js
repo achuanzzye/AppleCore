@@ -23,6 +23,8 @@ import worldbookManager from './worldbook-manager.js';
 import worldbookUi from './worldbook-ui.js';
 import apiStudio from './api-studio.js';
 import charDetail from './char-detail.js';
+import generationNotify from './generation-notify.js';
+import keepAlive from './keep-alive.js';
 
 export const MODULES = [
     presetGroups,
@@ -33,4 +35,6 @@ export const MODULES = [
     worldbookUi,
     apiStudio,
     charDetail,
+    generationNotify,
+    keepAlive,
 ];

@@ -32,7 +32,7 @@ export async function initPanel({ modules, settings, apply, onModuleToggle }) {
     root.innerHTML = template;
     document.getElementById('extensions_settings2')?.append(root);
 
-    const TAB_ORDER = ['分组', '工具', '界面'];
+    const TAB_ORDER = ['分组', '工具', '界面', '优化'];
     const SECTION_ORDER = { 界面: ['页面', '编辑器'] };
     const SECTION_DEFAULT_CLOSED = new Set(['界面:编辑器']);
     const categories = [...new Set(modules.map((m) => m.category))]
