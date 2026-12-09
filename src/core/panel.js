@@ -8,6 +8,10 @@ function fieldHtml(module, field, value) {
         const placeholder = field.placeholder ? ` placeholder="${escapeHtml(field.placeholder)}"` : '';
         return `<label class="applecore_text_field">${label}<input class="text_pole" type="text" name="${name}" value="${escapeHtml(value)}"${placeholder}></label>`;
     }
+    if (field.type === 'select') {
+        const opts = (field.options ?? []).map((o) => `<option value="${escapeHtml(o.value)}"${String(value) === String(o.value) ? ' selected' : ''}>${escapeHtml(o.label)}</option>`).join('');
+        return `<label class="applecore_text_field">${label}<select class="text_pole" name="${name}">${opts}</select></label>`;
+    }
     return `<label class="checkbox_label applecore_check_field"><input type="checkbox" name="${name}"${value ? ' checked' : ''}>${label}</label>`;
 }
 
