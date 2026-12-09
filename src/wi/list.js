@@ -2,11 +2,12 @@
 // 懒建表单互相打架（v1-v6 的卡死/折叠失效都源于此）。改为 st-mate 的路子：
 // 在原生弹窗里藏起原生条目列表，自己按图渲染卡片 + 编辑器，数据直接走
 // loadWorldInfo/saveWorldInfo（与「世界书管理」同一条原生通道）。
-// 书的切换/新建/导入/导出/删除仍用原生顶部那一行；全局启用名单也在原生那边，
-// 本模块只接管「条目列表 + 条目编辑」这一块。
+// 顶部面板（当前对话/全部/导入/新建/重命名/全局 chips/选书框）也是自绘的，
+// 原生顶部两行工具条与 #wiTopBlock 一并隐藏；书的增删改都走原生数据通道
+// （saveWorldInfo / 删除接口 / updateWorldInfoList 刷注册表）。
 // 条目对象从 loadWorldInfo 拿到后就地改字段再整本保存，未知字段原样保留，不丢数据。
 
-import { getCtx } from '../wb/st.js';
+import { getCtx, loadChatOverrides, saveChatOverrides } from '../wb/st.js';
 import { mountEditor } from '../editor/mount.js';
 
 const POSITIONS = [
@@ -152,8 +153,14 @@ export function initWorldbookUi({ isEnabled }) {
             <button type="button" class="acwi-books-btn">全部（${books.length}）</button>
             <button type="button" class="acwi-import-btn">导入</button>
             <button type="button" class="acwi-create-btn">新建</button>
+            <button type="button" class="acwi-rename-btn">重命名</button>
         </div>
         <div class="acwi-books" hidden></div>
+        <div class="acwi-rename-row" hidden>
+            <input type="text" class="text_pole acwi-rename-input" placeholder="新的书名">
+            <button type="button" class="acwi-rename-go">保存</button>
+            <button type="button" class="acwi-rename-cancel">取消</button>
+        </div>
         ${globals.length ? `<div class="acwi-chips">${globals.map(n => `
             <button type="button" class="acwi-chip ${n === bookName ? 'is-current' : ''}" data-book="${esc(n)}">
                 <span class="acwi-chip-dot"></span>${esc(n)}<span class="acwi-chip-tag">全局开启</span>
@@ -174,6 +181,21 @@ export function initWorldbookUi({ isEnabled }) {
             document.querySelector('#world_import_button')?.click();
         });
         panel.querySelector('.acwi-create-btn').addEventListener('click', () => void createBook());
+        panel.querySelector('.acwi-rename-btn').addEventListener('click', () => {
+            if (!bookName) return;
+            const row = panel.querySelector('.acwi-rename-row');
+            row.hidden = !row.hidden;
+            if (!row.hidden) {
+                const input = row.querySelector('.acwi-rename-input');
+                input.value = bookName;
+                input.focus();
+                input.select();
+            }
+        });
+        panel.querySelector('.acwi-rename-cancel').addEventListener('click', () => {
+            panel.querySelector('.acwi-rename-row').hidden = true;
+        });
+        panel.querySelector('.acwi-rename-go').addEventListener('click', () => void renameBook());
         panel.querySelectorAll('.acwi-chip').forEach(chip => {
             chip.addEventListener('click', () => void switchBook(chip.dataset.book));
         });
@@ -231,10 +253,9 @@ export function initWorldbookUi({ isEnabled }) {
         void switchBook(name);
     }
 
-    async function deleteBook(name) {
+    async function rawDeleteBook(name) {
         const ctx = getCtx();
-        if (!ctx) return;
-        if (globalBookNames().includes(name)) setGlobal(name, false);
+        if (!ctx) return false;
         try {
             const headers = typeof ctx.getRequestHeaders === 'function'
                 ? ctx.getRequestHeaders()
@@ -244,8 +265,50 @@ export function initWorldbookUi({ isEnabled }) {
                 headers,
                 body: JSON.stringify({ name }),
             });
-            if (!res.ok) return;
+            return res.ok;
+        } catch { return false; }
+    }
+
+    async function renameBook() {
+        const ctx = getCtx();
+        const input = container.querySelector('.acwi-rename-input');
+        const newName = input?.value?.trim();
+        if (!ctx || !bookName || !bookData || !newName || newName === bookName) return;
+        if (allBookNames().includes(newName)) { input.value = ''; input.placeholder = '这个名字已经有了'; return; }
+        const oldName = bookName;
+        const wasGlobal = globalBookNames().includes(oldName);
+        await saveNow(); // 先把未落盘的编辑存好，改名搬的是最新数据
+        if (wasGlobal) setGlobal(oldName, false);
+        try {
+            await ctx.saveWorldInfo(newName, bookData, true);
         } catch { return; }
+        // 与原生改名同路：存新名 + 删旧名 + 刷注册表；旧名删不掉就停手，别留半吊子状态
+        if (!await rawDeleteBook(oldName)) return;
+        try { if (typeof ctx.updateWorldInfoList === 'function') await ctx.updateWorldInfoList(); } catch { /* 注册表刷新失败不挡改名结果 */ }
+        if (wasGlobal) setGlobal(newName, true);
+        // 世界书管理在本聊天给这本书记的覆盖键跟着改名（只迁当前聊天）
+        try {
+            const overrides = loadChatOverrides();
+            const oldPrefix = `global::${encodeURIComponent(oldName)}::`;
+            const newPrefix = `global::${encodeURIComponent(newName)}::`;
+            let touched = false;
+            const next = {};
+            for (const [k, v] of Object.entries(overrides)) {
+                if (k.startsWith(oldPrefix)) { next[newPrefix + k.slice(oldPrefix.length)] = v; touched = true; }
+                else next[k] = v;
+            }
+            if (touched) await saveChatOverrides(next);
+        } catch { /* 覆盖迁移失败不挡改名 */ }
+        bookName = newName;
+        renderPanel();
+        renderList();
+    }
+
+    async function deleteBook(name) {
+        const ctx = getCtx();
+        if (!ctx) return;
+        if (globalBookNames().includes(name)) setGlobal(name, false);
+        if (!await rawDeleteBook(name)) return;
         // 同新建：删完刷新书名注册表，选书框选项才会同步消失
         try { if (typeof ctx.updateWorldInfoList === 'function') await ctx.updateWorldInfoList(); } catch { /* 注册表刷新失败不挡删除结果 */ }
         if (name === bookName) {
