@@ -98,12 +98,21 @@ export function initWorldbookUi({ isEnabled }) {
         const name = selectedBook();
         if (name && name !== bookName) { void switchBook(name); return; }
         if (!name) {
-            const listEl = container.querySelector('.acwi-list');
-            if (bookName || bookData || !listEl?.children.length) {
+            // 原生 select 没选中书 ≠ 我们没选书：用户是在我们自己的 select 里点的书，
+            // switchBook 从不回写原生 select，所以原生 select 停在占位项是正常的，
+            // 不能因此清掉 bookName。只有当 bookName 已不在书单里（关着时被删了）
+            // 才清掉；否则保留书名，数据脏了或还没取过就重载。
+            if (bookName && !allBookNames().includes(bookName)) {
                 bookName = '';
                 bookData = null;
                 dirty = false;
                 renderList();
+            } else if (bookName && (dirty || !bookData)) {
+                dirty = false;
+                void loadBook(bookName);
+            } else if (!bookName) {
+                const listEl = container.querySelector('.acwi-list');
+                if (!listEl?.children.length) renderList();
             }
             return;
         }
