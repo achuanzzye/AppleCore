@@ -67,6 +67,8 @@ export function initWorldbookUi({ isEnabled }) {
     let saveTimer = null;
     let selfSaveAt = 0;
     let pollTimer = null;
+    let mountTimer = null;
+    let dirty = false; // 抽屉关着时数据被外部改过（WORLDINFO_UPDATED 到达时抽屉是关的），下次打开再重载
 
     // TT 里这个 select 的 value 不是书名（旧版预览一直读不到就是栽在这），
     // 选中项的显示文本才是书名，两边都通用；占位项（--- 选择以编辑 ---）不算书
@@ -78,17 +80,53 @@ export function initWorldbookUi({ isEnabled }) {
         return isPlaceholder(text) ? '' : text;
     };
 
+    // 抽屉到底开没开：ST 的导航抽屉用 .drawer-content（#WorldInfo）上的 openDrawer 类
+    // 表示打开（doNavbarIconClick 里 openDrawer/closedDrawer 成对翻转；
+    // personas.js 同款判断；style.css 里 display:none ↔ block 就是靠这个类）。
+    // 关着时不取书、不建卡片：卡片列表只在打开时才建。
+    const isPopupOpen = () => {
+        const drawer = document.querySelector('#WorldInfo');
+        return !!drawer && drawer.classList.contains('openDrawer');
+    };
+
+    // 抽屉打开时按需渲染：书变了就切书（switchBook 会先落盘旧书），
+    // 数据脏了或还没取过就加载；其余情况列表已经在那儿了，不动。
+    // 选中书没了（关着时被删了）：清掉旧书状态，显示空态。
+    function maybeRenderOnOpen() {
+        if (!isPopupOpen() || !container?.isConnected) return;
+        if (expandedUid != null) return; // 正在编辑：别切书、别重载，别把编辑器冲掉（和 onWorldInfoUpdated 同款保护）
+        const name = selectedBook();
+        if (name && name !== bookName) { void switchBook(name); return; }
+        if (!name) {
+            const listEl = container.querySelector('.acwi-list');
+            if (bookName || bookData || !listEl?.children.length) {
+                bookName = '';
+                bookData = null;
+                dirty = false;
+                renderList();
+            }
+            return;
+        }
+        if (dirty || !bookData) {
+            dirty = false;
+            void loadBook(name);
+        }
+    }
+
     // ---------- 数据 ----------
 
     async function loadBook(name) {
         const ctx = getCtx();
         if (!ctx || !name || typeof ctx.loadWorldInfo !== 'function') { bookData = null; return; }
+        let data;
         try {
-            bookData = await ctx.loadWorldInfo(name);
+            data = await ctx.loadWorldInfo(name);
         } catch {
-            bookData = null;
+            data = null;
         }
         if (destroyed) return;
+        if (bookName !== name) return; // 取回来的路上书已经切了：丢弃这份旧数据，别把旧书画到新书名下
+        bookData = data;
         renderPanel();
         renderList();
     }
@@ -664,7 +702,12 @@ export function initWorldbookUi({ isEnabled }) {
     // ---------- 增删改 ----------
 
     async function createEntry() {
-        if (!bookData) return;
+        // 懒加载后，刚打开抽屉、书还在取回来的路上时也可能点到新建：等书回来再建
+        if (!bookData) {
+            if (!bookName) return;
+            await loadBook(bookName);
+            if (!bookData) return;
+        }
         const uids = Object.keys(bookData.entries ?? {}).map(Number).filter(Number.isFinite);
         const uid = uids.length ? Math.max(...uids) + 1 : 0;
         const entry = defaultEntry(uid);
@@ -733,6 +776,8 @@ export function initWorldbookUi({ isEnabled }) {
 
     function onBookSelectChange(e) {
         if (e.target?.id !== 'world_editor_select') return;
+        // 关着时原生 select 被外部改了：只标脏，等打开时再按 selectedBook() 核对切书
+        if (!isPopupOpen()) { dirty = true; return; }
         void switchBook(selectedBook());
     }
 
@@ -750,6 +795,9 @@ export function initWorldbookUi({ isEnabled }) {
     function onWorldInfoUpdated() {
         if (Date.now() - selfSaveAt < 2000) return; // 自己存的，别回头重渲染
         if (expandedUid != null) return; // 正在编辑，别把编辑器冲掉
+        // 抽屉关着：只标脏，等打开时再重载（书名变化也在打开时通过
+        // selectedBook() 重新核对，旧书的未存改动仍按旧书名落盘，不会串书）
+        if (!isPopupOpen()) { dirty = true; return; }
         const name = selectedBook();
         if (name && name !== bookName) { void switchBook(name); return; }
         if (name) void loadBook(name);
@@ -771,15 +819,24 @@ export function initWorldbookUi({ isEnabled }) {
             list.after(container);
             renderShell();
             renderPanel();
+            // 只记书名不取书：抽屉关着时不建卡片列表，等打开再加载
+            // （maybeRenderOnOpen）；开着就地按需渲染。
             const name = selectedBook();
-            if (name && name !== bookName) { bookName = name; void loadBook(name); }
-            else renderList();
+            if (name) bookName = name;
         }
+        maybeRenderOnOpen();
         return true;
     }
 
-    const observer = new MutationObserver(() => { ensureMounted(); });
-    observer.observe(document.body, { childList: true, subtree: true });
+    // 200ms 防抖：聊天渲染会连发大量 DOM 变动，之前是无防抖的每批都跑一次
+    // ensureMounted；再加 class 属性监听——抽屉开合只翻 #WorldInfo 的
+    // openDrawer 类，不增删节点，不监听属性就永远收不到“打开了”的信号。
+    const scheduleMount = () => {
+        if (mountTimer) return;
+        mountTimer = setTimeout(() => { mountTimer = null; ensureMounted(); }, 200);
+    };
+    const observer = new MutationObserver(scheduleMount);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
     ensureMounted();
     document.addEventListener('change', onBookSelectChange, true);
     if (ctx0?.eventSource && ctx0?.eventTypes?.WORLDINFO_UPDATED) {
@@ -789,14 +846,21 @@ export function initWorldbookUi({ isEnabled }) {
     pollTimer = setInterval(() => {
         if (destroyed || !isEnabled() || !container?.isConnected) return;
         const name = selectedBook();
-        if (name && name !== bookName && expandedUid == null) { void switchBook(name); return; }
+        if (name && name !== bookName && expandedUid == null) {
+            // 关着只标脏，等打开时再按 selectedBook() 切书
+            if (isPopupOpen()) { void switchBook(name); }
+            else dirty = true;
+            return;
+        }
         if (panelSignature() !== lastPanelSig) renderPanel();
+        maybeRenderOnOpen();
     }, 3000);
 
     return function destroy() {
         destroyed = true;
         observer.disconnect();
         if (pollTimer) clearInterval(pollTimer);
+        if (mountTimer) clearTimeout(mountTimer);
         if (saveTimer) clearTimeout(saveTimer);
         document.removeEventListener('change', onBookSelectChange, true);
         if (ctx0?.eventSource && ctx0?.eventTypes?.WORLDINFO_UPDATED) {
