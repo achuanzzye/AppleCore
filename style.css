@@ -2,6 +2,7 @@
 #applecore_settings .applecore_panel_tools {
     display: flex;
     justify-content: flex-end;
+    gap: 8px;
     margin-bottom: 6px;
 }
 #applecore_settings .applecore_refresh_btn {

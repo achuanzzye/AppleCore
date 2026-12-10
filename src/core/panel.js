@@ -1,4 +1,6 @@
 // 设置面板：扩展页里的「AppleCore」抽屉，顶部导航栏按分类切换，每个功能一行开关 + 若干选项
+import { installCompanionScript } from '../script/install.js';
+
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function fieldHtml(module, field, value) {
@@ -90,6 +92,32 @@ export async function initPanel({ modules, settings, apply, onModuleToggle }) {
     // location.reload() 重载整个酒馆页面，新代码即刻生效。两步确认防误触：
     // 生成中误点刷新会打断流式输出，先武装（文案变「再点一次确认刷新」），
     // 2.5 秒内再点才真刷新，超时自动解除。
+    // 「安装配套脚本」：把插件自带的 TA 脚本写进酒馆助手的全局脚本库。
+    // 结果写在按钮上（短文案），完整说明走 toastr；装完/更新完要刷新才生效。
+    const installBtn = root.querySelector('#applecore_install_script');
+    if (installBtn) {
+        const label = installBtn.querySelector('span');
+        let revertTimer = null;
+        const showResult = (text, ms = 3000) => {
+            if (label) label.textContent = text;
+            if (revertTimer) clearTimeout(revertTimer);
+            revertTimer = setTimeout(() => { if (label) label.textContent = '安装配套脚本'; }, ms);
+        };
+        installBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const r = installCompanionScript();
+            try {
+                if (r.ok) window.toastr?.success?.(r.message);
+                else window.toastr?.warning?.(r.message);
+            } catch { /* ignore */ }
+            if (r.status === 'installed') showResult('已安装，去刷新界面', 6000);
+            else if (r.status === 'updated') showResult('已更新，去刷新界面', 6000);
+            else if (r.status === 'latest') showResult('已是最新版');
+            else showResult('未检测到酒馆助手', 4000);
+        });
+    }
+
     const refreshBtn = root.querySelector('#applecore_refresh_ui');
     if (refreshBtn) {
         const label = refreshBtn.querySelector('span');
