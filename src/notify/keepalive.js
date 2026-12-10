@@ -20,11 +20,26 @@ export function createKeepAlive() {
     }
 
     // ---- MediaSession：让系统把静音循环认作正在播放的媒体 ----
+    // 全页面只有一个 MediaSession，谁最后设置就显示谁，所以先让路：
+    // 主题音乐播放器正在播、或已经挂了媒体信息时，一律不碰它（保活照常跑，只是不挂卡片）。
+    let sessionMeta = null;
+
+    function otherMediaPlaying() {
+        for (const el of document.querySelectorAll('audio, video')) {
+            if (el === audio) continue;
+            if (!el.paused && !el.ended) return true;
+        }
+        return false;
+    }
+
     function setMediaSession() {
         try {
             const ms = navigator.mediaSession;
             if (!ms) return;
-            ms.metadata = new MediaMetadata({ title: '生成保活中', artist: 'AppleCore' });
+            if (ms.metadata) return;
+            if (otherMediaPlaying()) return;
+            sessionMeta = new MediaMetadata({ title: '生成保活中', artist: 'AppleCore' });
+            ms.metadata = sessionMeta;
             ms.setActionHandler('play', () => void start());
             ms.setActionHandler('pause', () => stop());
         } catch { /* 不支持就当没有 */ }
@@ -33,10 +48,14 @@ export function createKeepAlive() {
     function clearMediaSession() {
         try {
             const ms = navigator.mediaSession;
-            if (!ms) return;
-            ms.metadata = null;
-            ms.setActionHandler('play', null);
-            ms.setActionHandler('pause', null);
+            if (!ms || !sessionMeta) return;
+            // 只清自己的：生成期间主题播放器接管了会话，就别动别人的
+            if (ms.metadata === sessionMeta) {
+                ms.metadata = null;
+                ms.setActionHandler('play', null);
+                ms.setActionHandler('pause', null);
+            }
+            sessionMeta = null;
         } catch { /* ignore */ }
     }
 
