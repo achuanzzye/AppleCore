@@ -1,5 +1,7 @@
 // 静音音频保活：生成期间循环播放一段无声 WAV，尽量让 iOS 不冻结页面。
 // 机制与百宝箱的完成音保活相同（手势解锁 + 静音循环），效果取决于系统调度，属于实验性。
+// 另仿照官方 Silence Player 注册 MediaSession：播放期间系统认它是"正在播放"的媒体，
+// 通知栏会挂一个播放卡片（不下滑通知栏就看不见），iOS 也更不容易掐掉它。
 const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQQAAAAAAA==';
 
 export function createKeepAlive() {
@@ -15,6 +17,27 @@ export function createKeepAlive() {
             audio.preload = 'auto';
         }
         return audio;
+    }
+
+    // ---- MediaSession：让系统把静音循环认作正在播放的媒体 ----
+    function setMediaSession() {
+        try {
+            const ms = navigator.mediaSession;
+            if (!ms) return;
+            ms.metadata = new MediaMetadata({ title: '生成保活中', artist: 'AppleCore' });
+            ms.setActionHandler('play', () => void start());
+            ms.setActionHandler('pause', () => stop());
+        } catch { /* 不支持就当没有 */ }
+    }
+
+    function clearMediaSession() {
+        try {
+            const ms = navigator.mediaSession;
+            if (!ms) return;
+            ms.metadata = null;
+            ms.setActionHandler('play', null);
+            ms.setActionHandler('pause', null);
+        } catch { /* ignore */ }
     }
 
     async function unlock() {
@@ -40,26 +63,30 @@ export function createKeepAlive() {
     ];
     for (const [name, opts] of unlockEvents) document.addEventListener(name, unlock, opts);
 
-    return {
-        async start() {
-            if (playing) return;
-            try {
-                const a = ensureAudio();
-                await a.play();
-                playing = true;
-            } catch { /* 未解锁时开始不了，下次生成再试 */ }
-        },
-        stop() {
-            if (audio && playing) {
-                audio.pause();
-                audio.currentTime = 0;
-            }
-            playing = false;
-        },
-        destroy() {
-            this.stop();
-            for (const [name, opts] of unlockEvents) document.removeEventListener(name, unlock, opts);
-            audio = null;
-        },
-    };
+    async function start() {
+        if (playing) return;
+        try {
+            const a = ensureAudio();
+            await a.play();
+            playing = true;
+            setMediaSession();
+        } catch { /* 未解锁时开始不了，下次生成再试 */ }
+    }
+
+    function stop() {
+        if (audio && playing) {
+            audio.pause();
+            audio.currentTime = 0;
+        }
+        playing = false;
+        clearMediaSession();
+    }
+
+    function destroy() {
+        stop();
+        for (const [name, opts] of unlockEvents) document.removeEventListener(name, unlock, opts);
+        audio = null;
+    }
+
+    return { start, stop, destroy };
 }

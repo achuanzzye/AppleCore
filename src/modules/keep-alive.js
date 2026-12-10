@@ -6,7 +6,7 @@ import { createKeepAlive } from '../notify/keepalive.js';
 export default {
     id: 'keep-alive',
     title: '生成保活',
-    desc: '生成期间播放静音音频保活，切后台回来生成不断（实验性）',
+    desc: '生成期间播放静音音频保活，切后台回来生成不断（实验性；生成时通知栏会显示一个播放卡片，停了就消失）',
     category: '优化',
     fields: [],
     init() {
