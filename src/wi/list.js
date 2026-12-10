@@ -152,6 +152,7 @@ export function initWorldbookUi({ isEnabled }) {
         <div class="acwi-panel-btns">
             <button type="button" class="acwi-books-btn">全部（${books.length}）</button>
             <button type="button" class="acwi-import-btn">导入</button>
+            <button type="button" class="acwi-export-btn">导出</button>
             <button type="button" class="acwi-create-btn">新建</button>
             <button type="button" class="acwi-rename-btn">重命名</button>
         </div>
@@ -179,6 +180,24 @@ export function initWorldbookUi({ isEnabled }) {
         });
         panel.querySelector('.acwi-import-btn').addEventListener('click', () => {
             document.querySelector('#world_import_button')?.click();
+        });
+        panel.querySelector('.acwi-export-btn').addEventListener('click', async () => {
+            // 不点原生的导出按钮：原生导出的是原生编辑器里加载的那本书，
+            // 我们自绘的书没进原生编辑器，点它会导错书。直接把当前这本书存成文件。
+            if (!bookName) return;
+            await saveNow();
+            if (!bookData) await loadBook(bookName); // loadBook 会把书填进 bookData
+            const data = bookData;
+            if (!data) return;
+            const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${bookName}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
         });
         panel.querySelector('.acwi-create-btn').addEventListener('click', () => void createBook());
         panel.querySelector('.acwi-rename-btn').addEventListener('click', () => {

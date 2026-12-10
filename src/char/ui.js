@@ -85,7 +85,10 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
         </div>
         ${worldOpen ? worldEditorHtml(char, books, isCurrent) : ''}
         ${presetOpen ? presetEditorHtml(char, snap) : ''}
-        <button type="button" class="accd-adv">高级定义（作者注释）<i class="fa-solid fa-chevron-right"></i></button>`;
+        <div class="accd-foot">
+            <button type="button" class="accd-back"><i class="fa-solid fa-chevron-left"></i> 返回列表</button>
+            <button type="button" class="accd-adv">高级定义（作者注释）<i class="fa-solid fa-chevron-right"></i></button>
+        </div>`;
         bind(char);
     }
 
@@ -129,6 +132,11 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
 
     function bind(char) {
         container.querySelector('.accd-adv').addEventListener('click', () => clickNative('#advanced_div'));
+        // 返回列表：代理原生的 ← 按钮（被插件藏起来了，但点它照样生效）；没有就点 ☰
+        container.querySelector('.accd-back').addEventListener('click', () => {
+            if (document.querySelector('#rm_button_back')) clickNative('#rm_button_back');
+            else clickNative('#rm_button_characters');
+        });
         const acts = { export: () => clickNative('#export_button'), replace: () => dropdownAction('replace_update'), rename: () => dropdownAction('renameCharButton'), avatar: () => clickNative('#add_avatar_button') };
         container.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => acts[b.dataset.act]?.()));
         container.querySelectorAll('[data-card]').forEach(b => b.addEventListener('click', () => {

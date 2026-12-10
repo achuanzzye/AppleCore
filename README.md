@@ -12,6 +12,10 @@ https://github.com/achuanzzye/AppleCore
 
 安装后在扩展页底部的「AppleCore」抽屉里按模块开关功能。
 
+配套脚本（`script/AppleCore.json`，界面整理脚本）不用手动导入：先装好酒馆助手（Tavern Assistant），再点面板顶部的「安装配套脚本」，装完点「刷新界面」生效。已经装过旧版脚本的，点一下会直接更新到最新版；没装酒馆助手会提示先装它。
+
+开发注意：改了 `script/AppleCore.json` 之后要跑 `node tools/script-content/generate.mjs`，把脚本内容重新打包进 `src/script/content.js`，否则安装按钮装的还是旧版。
+
 ## 结构
 
 ```
