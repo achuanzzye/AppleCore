@@ -150,6 +150,43 @@ export async function mergeCharacter(char, patch) {
     return true;
 }
 
+/**
+ * 直接调导出接口下载角色卡（不再代理原生导出按钮）。
+ * TT 里代码点原生 #export_button 打不开 PNG/JSON 选择框（原生手点可以），
+ * 两种围栏点击都试过仍没反应，原因不明；直接走接口最稳：选格式 → POST
+ * /api/characters/export → 拿回文件字节 → 锚点下载，和酒馆自己的 download() 一样。
+ */
+export async function exportCharacterCard(format) {
+    const avatar = editedAvatar();
+    if (!avatar) throw new Error('没有可导出的角色');
+    const ctx = getContext();
+    const headers = typeof ctx?.getRequestHeaders === 'function'
+        ? ctx.getRequestHeaders()
+        : { 'Content-Type': 'application/json' };
+    const res = await fetch('/api/characters/export', {
+        method: 'POST', headers,
+        body: JSON.stringify({ avatar_url: avatar, format }),
+    });
+    if (!res.ok) throw new Error(`导出失败 (HTTP ${res.status})`);
+    const buf = await res.arrayBuffer();
+    if (!buf.byteLength) throw new Error('导出失败：服务器返回了空文件');
+    const cd = res.headers.get('Content-Disposition') || '';
+    let fileName = '';
+    try {
+        const m = /filename="?([^";]+)"?/.exec(cd);
+        if (m?.[1]) fileName = decodeURIComponent(m[1]);
+    } catch { /* 掉回默认名 */ }
+    if (!fileName) fileName = `${avatar.replace(/\.png$/i, '')}.${format}`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([buf], { type: format === 'png' ? 'image/png' : 'application/json' }));
+    a.download = fileName;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return fileName;
+}
+
 /* ---------------- 预设快照 ---------------- */
 
 export function snapshotStore() {
