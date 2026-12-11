@@ -458,6 +458,33 @@
     background: color-mix(in srgb, var(--SmartThemeQuoteColor) 20%, transparent);
 }
 
+/* 角色卡详情页：导出格式选择菜单（和预设分组菜单同一套长相）。 */
+#applecore_export_menu {
+    position: fixed;
+    z-index: 10000;
+    min-width: 180px;
+    max-width: calc(100vw - 16px);
+    padding: 4px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 6px;
+    background: var(--SmartThemeBlurTintColor);
+    backdrop-filter: blur(var(--SmartThemeBlurStrength));
+    color: var(--SmartThemeBodyColor);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+#applecore_export_menu .applecore-menu-item {
+    padding: 8px 10px;
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    border-radius: 4px;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+#applecore_export_menu .applecore-menu-item:hover {
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 20%, transparent);
+}
+
 /* 正则分组：分组头（插在原生正则列表里的 <div>，三个列表共用 .applecore-regex-list 作用域）。
    规则与预设分组的分组头一一对应，长相保持全插件统一；正则行本身是 flex 容器，
    分组头同样用 !important 钉成一整行，防主题把子元素拆散。 */
@@ -2209,10 +2236,34 @@ body.applecore-char-stage-on #rm_PinAndTabs {
     font-size: 0.9em;
     margin-top: -6px;
 }
+/* 新建角色时的顶栏：一个明明白白的创建按钮（原生保存只是个没字的图标）。 */
+.accd-create-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 0 4px;
+}
+.accd-create-btn {
+    min-height: 42px;
+    padding: 0 24px;
+    border: none;
+    border-radius: 10px;
+    background: var(--SmartThemeQuoteColor);
+    color: var(--SmartThemeBlurTintColor);
+    font-size: 1em;
+    font-weight: 600;
+    cursor: pointer;
+}
+.accd-create-hint {
+    opacity: 0.65;
+    font-size: 0.85em;
+}
 .accd-actions {
     display: flex;
     justify-content: center;
     gap: 10px;
+    flex-wrap: wrap;
 }
 .accd-actions button {
     flex: 0 0 auto;
@@ -2224,6 +2275,16 @@ body.applecore-char-stage-on #rm_PinAndTabs {
     color: var(--SmartThemeBodyColor);
     font-size: 0.9em;
     cursor: pointer;
+}
+/* 删除是危险操作：常态红色描边，点一次变实心红“确认删除” */
+.accd-actions button.is-danger {
+    color: #e5484d;
+    border-color: color-mix(in srgb, #e5484d 55%, var(--SmartThemeBorderColor));
+}
+.accd-actions button.is-armed {
+    background: #e5484d;
+    border-color: #e5484d;
+    color: #fff;
 }
 .accd-foot {
     display: flex;

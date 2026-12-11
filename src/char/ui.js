@@ -6,7 +6,7 @@ import {
     getContext, editedAvatar, editedChar, currentChatAvatar, editedAvatarSrc,
     editedCreateDateText, allBookNames, readCharBooks, writeCharBooks,
     snapshotStore, saveSnapshotStore, captureCurrentStates, allPresetNames, maybeApplySnapshot,
-    resetSnapshotApplyKey, toast, getPresetName,
+    resetSnapshotApplyKey, toast, getPresetName, exportCharacterCard,
 } from './st.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26,6 +26,55 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
 
     /* ---------- 原生动作代理 ---------- */
     function clickNative(sel) { const el = $(sel); if (el) el.click(); }
+    // 带“围栏”的原生点击：删除会弹原生确认框，普通的 el.click() 冒泡到
+    // document 时可能被当成“点到了弹窗外面”把刚打开的框立刻关掉。在表单层
+    // 拦住这次冒泡：按钮自己的处理照样跑，框打开后不再有点击事件漏出去。
+    function clickNativeContained(sel) {
+        const el = $(sel);
+        if (!el) return;
+        const form = $('#form_create');
+        if (!form || !form.contains(el)) { el.click(); return; }
+        const stop = e => e.stopPropagation();
+        form.addEventListener('click', stop);
+        try { el.click(); } finally { form.removeEventListener('click', stop); }
+    }
+
+    /* ---------- 导出：自绘 PNG/JSON 选择菜单 + 直接调接口 ---------- */
+    const EXPORT_MENU_ID = 'applecore_export_menu';
+    function closeExportMenu() { document.getElementById(EXPORT_MENU_ID)?.remove(); }
+    function openExportMenu(anchor) {
+        closeExportMenu();
+        const menu = document.createElement('div');
+        menu.id = EXPORT_MENU_ID;
+        menu.innerHTML = `
+            <div class="applecore-menu-item" data-format="png">导出 PNG（卡片图）</div>
+            <div class="applecore-menu-item" data-format="json">导出 JSON（数据）</div>`;
+        // 菜单挂在 body 上：和预设分组菜单一样的拦冒泡，免得 ST 的抽屉 autoclose
+        // 把角色编辑面板收回去；点菜单外关菜单。
+        for (const type of ['touchstart', 'touchend', 'pointerdown', 'mousedown', 'click']) {
+            menu.addEventListener(type, (e) => {
+                e.stopPropagation();
+                if (type !== 'click') return;
+                const item = e.target.closest?.('.applecore-menu-item');
+                if (!item) return;
+                closeExportMenu();
+                void doExport(item.dataset.format);
+            });
+        }
+        document.body.append(menu);
+        const rect = anchor.getBoundingClientRect();
+        menu.style.top = `${Math.min(rect.bottom + 4, window.innerHeight - menu.offsetHeight - 8)}px`;
+        menu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - menu.offsetWidth - 8))}px`;
+        // 这次打开菜单的点击还在冒泡，下一轮再挂“点外面关菜单”，免得当场关掉
+        const onDocClick = () => { closeExportMenu(); document.removeEventListener('click', onDocClick); };
+        setTimeout(() => document.addEventListener('click', onDocClick), 0);
+    }
+    async function doExport(format) {
+        try {
+            const name = await exportCharacterCard(format);
+            toast(`已导出 ${name}`, 'success');
+        } catch (e) { toast(e?.message || '导出失败', 'error'); }
+    }
     function dropdownAction(optionId) {
         const sel = $('#char-management-dropdown');
         const opt = sel?.querySelector(`option#${optionId}`) || (sel ? [...sel.options].find(o => o.id === optionId) : null);
@@ -45,6 +94,7 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
 
     function render() {
         if (!container) return;
+        delete container.dataset.mode; // 舞台和新建顶栏共用一个容器，切回来时要重画
         const char = editedChar();
         if (!char) { container.innerHTML = ''; return; }
         const name = String(char.name || char.data?.name || '');
@@ -70,6 +120,7 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
             <button type="button" data-act="replace">更新</button>
             <button type="button" data-act="rename">改名</button>
             <button type="button" data-act="avatar">换图</button>
+            <button type="button" data-act="delete" class="is-danger">删除</button>
         </div>
         <div class="accd-cards">
             <div class="accd-card">
@@ -137,8 +188,21 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
             if (document.querySelector('#rm_button_back')) clickNative('#rm_button_back');
             else clickNative('#rm_button_characters');
         });
-        const acts = { export: () => clickNative('#export_button'), replace: () => dropdownAction('replace_update'), rename: () => dropdownAction('renameCharButton'), avatar: () => clickNative('#add_avatar_button') };
-        container.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => acts[b.dataset.act]?.()));
+        const acts = { export: (btn) => openExportMenu(btn), replace: () => dropdownAction('replace_update'), rename: () => dropdownAction('renameCharButton'), avatar: () => clickNative('#add_avatar_button'), delete: () => {
+            // 删除是全站最危险的操作：先在我们这儿两步确认，再点原生删除
+            // （原生那边自己也有确认弹窗的话就是再确认一次，宁可多点一下）。
+            const b = container.querySelector('[data-act="delete"]');
+            if (!b) return;
+            if (!b.dataset.armed) {
+                b.dataset.armed = '1';
+                b.textContent = '确认';
+                b.classList.add('is-armed');
+                setTimeout(() => { delete b.dataset.armed; b.textContent = '删除'; b.classList.remove('is-armed'); }, 2500);
+                return;
+            }
+            clickNativeContained('#delete_button');
+        } };
+        container.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => acts[b.dataset.act]?.(b)));
         container.querySelectorAll('[data-card]').forEach(b => b.addEventListener('click', () => {
             if (b.dataset.card === 'world') worldOpen = !worldOpen; else presetOpen = !presetOpen;
             render();
@@ -271,16 +335,44 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
             char.fav ? '1' : '0', $('#character_world')?.value || '', editedCreateDateText()].join('|');
     }
 
+    /* ---------- 新建角色时的顶栏：一个明明白白的创建按钮 ---------- */
+    function renderCreateBar() {
+        const form = $('#form_create');
+        if (!form) return;
+        if (!container) {
+            container = document.createElement('div');
+            container.className = 'accd';
+            form.insertBefore(container, form.firstChild);
+        }
+        container.style.display = '';
+        if (container.dataset.mode === 'create') return;
+        container.dataset.mode = 'create';
+        container.innerHTML = `
+        <div class="accd-create-bar">
+            <button type="button" class="accd-create-btn">✓ 创建角色卡</button>
+            <div class="accd-create-hint">正在新建：填好名字和设定，点上面保存</div>
+        </div>`;
+        container.querySelector('.accd-create-btn').addEventListener('click', () => clickNative('#create_button'));
+    }
+
     function ensure() {
         if (!isEnabled()) return;
         const form = $('#form_create');
         const block = $('#rm_ch_create_block');
         if (!form || !block) return;
-        const hasChar = !!editedAvatar();
+        // 新建角色（menuType === 'create'）时，不管头像字段里还留着上一个角色
+        // 的值，都按“没有角色”处理：不然舞台会把上一个角色当成正在编辑的，藏
+        // 起原生头像区（新建保存按钮也在里面），名字还显示成上一个角色的。
+        const isCreating = getContext()?.menuType === 'create';
+        const hasChar = !isCreating && !!editedAvatar();
         block.classList.toggle('applecore-char-on', hasChar);
         // 页眉行 #rm_PinAndTabs 是表单的兄弟节点，只能靠 body 标记 + CSS 按 id 藏
         document.body.classList.toggle('applecore-char-stage-on', hasChar);
-        if (!hasChar) { if (container) container.style.display = 'none'; return; }
+        if (!hasChar) {
+            if (isCreating) renderCreateBar();
+            else if (container) container.style.display = 'none';
+            return;
+        }
         if (!container) {
             container = document.createElement('div');
             container.className = 'accd';
