@@ -170,6 +170,9 @@ export async function mountEditor(source, { language = null, format = null, sync
 /**
  * 把已挂载的编辑器搬进全屏浮层编辑（替代酒馆原生的放大弹窗，它打开的是被
  * 隐藏的原 textarea）。关闭时原样搬回。
+ * 浮层本身是原生 <dialog> + showModal()：正则编辑窗也是原生 dialog
+ * （浏览器顶层），普通 div 再大的 z-index 都盖不过它；后开的 dialog
+ * 才能盖在它上面。抽屉里的编辑器本来就能盖，改成 dialog 之后照样盖得住。
  * @param {HTMLTextAreaElement} source
  * @returns {boolean} 是否打开了全屏
  */
@@ -179,7 +182,7 @@ export function openEditorFullscreen(source) {
     if (document.querySelector('.applecore-cm-fullscreen')) return true;
 
     const { width, height, flex } = handle.wrapper.style;
-    const overlay = document.createElement('div');
+    const overlay = document.createElement('dialog');
     overlay.className = 'applecore-cm-fullscreen';
     // 浮层是 body 级 UI：拦下指针事件，免得酒馆的抽屉自动关闭把背后的抽屉关掉
     for (const type of ['touchstart', 'touchend', 'pointerdown', 'mousedown', 'click']) {
@@ -199,6 +202,12 @@ export function openEditorFullscreen(source) {
     body.className = 'applecore-cm-fullscreen-body';
     overlay.append(bar, body);
     document.body.append(overlay);
+    try {
+        overlay.showModal();
+    } catch {
+        // 极旧环境没有 showModal：退回普通浮层（至少抽屉里的全屏还能用）
+        overlay.style.display = 'flex';
+    }
     body.append(handle.wrapper);
     handle.wrapper.style.width = '100%';
     handle.wrapper.style.height = '100%';
@@ -206,7 +215,10 @@ export function openEditorFullscreen(source) {
     handle.requestMeasure();
     handle.focus();
 
+    let closed = false;
     const close = () => {
+        if (closed) return;
+        closed = true;
         document.removeEventListener('keydown', onKey, true);
         Object.assign(handle.wrapper.style, { width, height, flex });
         if (source.isConnected) {
@@ -215,10 +227,15 @@ export function openEditorFullscreen(source) {
         } else {
             handle.destroy();
         }
+        if (overlay.open) { try { overlay.close(); } catch { /* ignore */ } }
         overlay.remove();
     };
     const onKey = event => { if (event.key === 'Escape') { event.stopPropagation(); close(); } };
     document.addEventListener('keydown', onKey, true);
+    // 原生 dialog 的 Escape 会先发 cancel 再关：接住它走同一套搬回逻辑，
+    // 别让 dialog 自己关了、编辑器还留在浮层里。
+    overlay.addEventListener('cancel', event => { event.preventDefault(); close(); });
+    overlay.addEventListener('close', () => close());
     closeBtn.addEventListener('click', close);
     return true;
 }
