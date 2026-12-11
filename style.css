@@ -667,14 +667,30 @@
 }
 
 /* ---------- 代码编辑器：全屏浮层 ---------- */
+/* 浮层是原生 <dialog>（见 mount.js openEditorFullscreen）：必须清掉 dialog
+   的 UA 默认样式（居中 margin、内边距、边框、max 宽高），否则盖不满屏。
+   display 只在 [open] 时给 flex：没打开的 dialog 要保持 UA 的 display:none，
+   不能被作者样式顶成可见。 */
 .applecore-cm-fullscreen {
     position: fixed;
     inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    padding: 0;
     z-index: 12000;
-    display: flex;
     flex-direction: column;
     background: var(--SmartThemeBlurTintColor, rgba(20, 20, 20, 0.97));
     color: var(--SmartThemeBodyColor);
+}
+.applecore-cm-fullscreen[open] {
+    display: flex;
+}
+.applecore-cm-fullscreen::backdrop {
+    background: var(--SmartThemeBlurTintColor, rgba(20, 20, 20, 0.97));
 }
 .applecore-cm-fullscreen-bar {
     display: flex;
