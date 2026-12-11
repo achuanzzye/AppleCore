@@ -2236,6 +2236,29 @@ body.applecore-char-stage-on #rm_PinAndTabs {
     font-size: 0.9em;
     margin-top: -6px;
 }
+/* 新建角色时的顶栏：一个明明白白的创建按钮（原生保存只是个没字的图标）。 */
+.accd-create-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 0 4px;
+}
+.accd-create-btn {
+    min-height: 42px;
+    padding: 0 24px;
+    border: none;
+    border-radius: 10px;
+    background: var(--SmartThemeQuoteColor);
+    color: var(--SmartThemeBlurTintColor);
+    font-size: 1em;
+    font-weight: 600;
+    cursor: pointer;
+}
+.accd-create-hint {
+    opacity: 0.65;
+    font-size: 0.85em;
+}
 .accd-actions {
     display: flex;
     justify-content: center;

@@ -94,6 +94,7 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
 
     function render() {
         if (!container) return;
+        delete container.dataset.mode; // 舞台和新建顶栏共用一个容器，切回来时要重画
         const char = editedChar();
         if (!char) { container.innerHTML = ''; return; }
         const name = String(char.name || char.data?.name || '');
@@ -334,16 +335,44 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
             char.fav ? '1' : '0', $('#character_world')?.value || '', editedCreateDateText()].join('|');
     }
 
+    /* ---------- 新建角色时的顶栏：一个明明白白的创建按钮 ---------- */
+    function renderCreateBar() {
+        const form = $('#form_create');
+        if (!form) return;
+        if (!container) {
+            container = document.createElement('div');
+            container.className = 'accd';
+            form.insertBefore(container, form.firstChild);
+        }
+        container.style.display = '';
+        if (container.dataset.mode === 'create') return;
+        container.dataset.mode = 'create';
+        container.innerHTML = `
+        <div class="accd-create-bar">
+            <button type="button" class="accd-create-btn">✓ 创建角色卡</button>
+            <div class="accd-create-hint">正在新建：填好名字和设定，点上面保存</div>
+        </div>`;
+        container.querySelector('.accd-create-btn').addEventListener('click', () => clickNative('#create_button'));
+    }
+
     function ensure() {
         if (!isEnabled()) return;
         const form = $('#form_create');
         const block = $('#rm_ch_create_block');
         if (!form || !block) return;
-        const hasChar = !!editedAvatar();
+        // 新建角色（menuType === 'create'）时，不管头像字段里还留着上一个角色
+        // 的值，都按“没有角色”处理：不然舞台会把上一个角色当成正在编辑的，藏
+        // 起原生头像区（新建保存按钮也在里面），名字还显示成上一个角色的。
+        const isCreating = getContext()?.menuType === 'create';
+        const hasChar = !isCreating && !!editedAvatar();
         block.classList.toggle('applecore-char-on', hasChar);
         // 页眉行 #rm_PinAndTabs 是表单的兄弟节点，只能靠 body 标记 + CSS 按 id 藏
         document.body.classList.toggle('applecore-char-stage-on', hasChar);
-        if (!hasChar) { if (container) container.style.display = 'none'; return; }
+        if (!hasChar) {
+            if (isCreating) renderCreateBar();
+            else if (container) container.style.display = 'none';
+            return;
+        }
         if (!container) {
             container = document.createElement('div');
             container.className = 'accd';
