@@ -26,6 +26,18 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
 
     /* ---------- 原生动作代理 ---------- */
     function clickNative(sel) { const el = $(sel); if (el) el.click(); }
+    // 带“围栏”的原生点击：导出/删除都会弹原生确认框，普通的 el.click() 冒泡到
+    // document 时可能被当成“点到了弹窗外面”把刚打开的框立刻关掉，看起来就是点不动。
+    // 在表单层拦住这次冒泡：按钮自己的处理照样跑，框打开后不再有点击事件漏出去。
+    function clickNativeContained(sel) {
+        const el = $(sel);
+        if (!el) return;
+        const form = $('#form_create');
+        if (!form || !form.contains(el)) { el.click(); return; }
+        const stop = e => e.stopPropagation();
+        form.addEventListener('click', stop);
+        try { el.click(); } finally { form.removeEventListener('click', stop); }
+    }
     function dropdownAction(optionId) {
         const sel = $('#char-management-dropdown');
         const opt = sel?.querySelector(`option#${optionId}`) || (sel ? [...sel.options].find(o => o.id === optionId) : null);
@@ -138,19 +150,19 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
             if (document.querySelector('#rm_button_back')) clickNative('#rm_button_back');
             else clickNative('#rm_button_characters');
         });
-        const acts = { export: () => clickNative('#export_button'), replace: () => dropdownAction('replace_update'), rename: () => dropdownAction('renameCharButton'), avatar: () => clickNative('#add_avatar_button'), delete: () => {
+        const acts = { export: () => clickNativeContained('#export_button'), replace: () => dropdownAction('replace_update'), rename: () => dropdownAction('renameCharButton'), avatar: () => clickNative('#add_avatar_button'), delete: () => {
             // 删除是全站最危险的操作：先在我们这儿两步确认，再点原生删除
             // （原生那边自己也有确认弹窗的话就是再确认一次，宁可多点一下）。
             const b = container.querySelector('[data-act="delete"]');
             if (!b) return;
             if (!b.dataset.armed) {
                 b.dataset.armed = '1';
-                b.textContent = '确认删除';
+                b.textContent = '确认';
                 b.classList.add('is-armed');
                 setTimeout(() => { delete b.dataset.armed; b.textContent = '删除'; b.classList.remove('is-armed'); }, 2500);
                 return;
             }
-            clickNative('#delete_button');
+            clickNativeContained('#delete_button');
         } };
         container.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => acts[b.dataset.act]?.()));
         container.querySelectorAll('[data-card]').forEach(b => b.addEventListener('click', () => {
