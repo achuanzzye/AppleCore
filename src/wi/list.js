@@ -80,6 +80,18 @@ export function initWorldbookUi({ isEnabled }) {
         return isPlaceholder(text) ? '' : text;
     };
 
+    // 原生选书框不是当前书的权威来源：switchBook 从不回写它，它永远停在
+    // ST 原生编辑器最后一次加载的那本书上。朋友的原版酒馆里它是 配件Nº，
+    // 用户的 TT 里它是占位空值——两种都是陈旧值，只是表现不同。
+    // 昨天的修复只拦住了“空值清掉 bookName”；非空陈旧值照样会在 200ms
+    // （observer → maybeRenderOnOpen）或 3 秒（轮询）内把刚选的书弹回去。
+    // 所以只有我们自己还没选书时才采纳原生框；一旦有了 bookName，就以它为准。
+    const adoptNativeBook = () => {
+        const name = selectedBook();
+        if (name && !bookName) { void switchBook(name); return true; }
+        return false;
+    };
+
     // 抽屉到底开没开：ST 的导航抽屉用 .drawer-content（#WorldInfo）上的 openDrawer 类
     // 表示打开（doNavbarIconClick 里 openDrawer/closedDrawer 成对翻转；
     // personas.js 同款判断；style.css 里 display:none ↔ block 就是靠这个类）。
@@ -95,8 +107,9 @@ export function initWorldbookUi({ isEnabled }) {
     function maybeRenderOnOpen() {
         if (!isPopupOpen() || !container?.isConnected) return;
         if (expandedUid != null) return; // 正在编辑：别切书、别重载，别把编辑器冲掉（和 onWorldInfoUpdated 同款保护）
+        // 没选书时采纳原生框；有书之后原生框的值是陈旧的，忽略它。
+        if (adoptNativeBook()) return;
         const name = selectedBook();
-        if (name && name !== bookName) { void switchBook(name); return; }
         if (!name) {
             // 原生 select 没选中书 ≠ 我们没选书：用户是在我们自己的 select 里点的书，
             // switchBook 从不回写原生 select，所以原生 select 停在占位项是正常的，
@@ -116,9 +129,11 @@ export function initWorldbookUi({ isEnabled }) {
             }
             return;
         }
+        // 到这里 name 一定等于 bookName：原生框非空且和我们的书不同时，
+        // 它是陈旧值（adoptNativeBook 已拦住），只按我们的书名加载。
         if (dirty || !bookData) {
             dirty = false;
-            void loadBook(name);
+            void loadBook(bookName);
         }
     }
 
@@ -787,7 +802,10 @@ export function initWorldbookUi({ isEnabled }) {
         if (e.target?.id !== 'world_editor_select') return;
         // 关着时原生 select 被外部改了：只标脏，等打开时再按 selectedBook() 核对切书
         if (!isPopupOpen()) { dirty = true; return; }
-        void switchBook(selectedBook());
+        // 原生框被我们的 CSS 藏起来了，用户点不到它；这里的 change 只能是 ST
+        // 内部重建选项触发的，不能当成用户换书。只有还没选书时才采纳。
+        const name = selectedBook();
+        if (name && !bookName) void switchBook(name);
     }
 
     async function switchBook(name) {
@@ -807,9 +825,12 @@ export function initWorldbookUi({ isEnabled }) {
         // 抽屉关着：只标脏，等打开时再重载（书名变化也在打开时通过
         // selectedBook() 重新核对，旧书的未存改动仍按旧书名落盘，不会串书）
         if (!isPopupOpen()) { dirty = true; return; }
+        // 只在还没选书时采纳原生框；有书之后原生值是陈旧的，只重载我们的书，
+        // 不然 switchBook 里的 saveNow 一存盘就会触发 WORLDINFO_UPDATED，
+        // 再把刚选的书弹回原生框那本。
         const name = selectedBook();
-        if (name && name !== bookName) { void switchBook(name); return; }
-        if (name) void loadBook(name);
+        if (name && !bookName) { void switchBook(name); return; }
+        if (bookName) void loadBook(bookName);
     }
 
     // ---------- 挂载 ----------
@@ -830,8 +851,10 @@ export function initWorldbookUi({ isEnabled }) {
             renderPanel();
             // 只记书名不取书：抽屉关着时不建卡片列表，等打开再加载
             // （maybeRenderOnOpen）；开着就地按需渲染。
+            // 只在还没选书时采纳原生框：容器重建时 bookName 还在，不能让
+            // 原生框的陈旧值把它盖掉（同 adoptNativeBook）。
             const name = selectedBook();
-            if (name) bookName = name;
+            if (name && !bookName) bookName = name;
         }
         maybeRenderOnOpen();
         return true;
@@ -855,7 +878,9 @@ export function initWorldbookUi({ isEnabled }) {
     pollTimer = setInterval(() => {
         if (destroyed || !isEnabled() || !container?.isConnected) return;
         const name = selectedBook();
-        if (name && name !== bookName && expandedUid == null) {
+        // 只在还没选书时采纳原生框；有书之后原生值是陈旧的（见 adoptNativeBook），
+        // 不能反过来把我们的选择弹回去。
+        if (name && !bookName && expandedUid == null) {
             // 关着只标脏，等打开时再按 selectedBook() 切书
             if (isPopupOpen()) { void switchBook(name); }
             else dirty = true;
