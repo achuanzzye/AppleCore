@@ -70,6 +70,7 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
             <button type="button" data-act="replace">更新</button>
             <button type="button" data-act="rename">改名</button>
             <button type="button" data-act="avatar">换图</button>
+            <button type="button" data-act="delete" class="is-danger">删除</button>
         </div>
         <div class="accd-cards">
             <div class="accd-card">
@@ -137,7 +138,20 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
             if (document.querySelector('#rm_button_back')) clickNative('#rm_button_back');
             else clickNative('#rm_button_characters');
         });
-        const acts = { export: () => clickNative('#export_button'), replace: () => dropdownAction('replace_update'), rename: () => dropdownAction('renameCharButton'), avatar: () => clickNative('#add_avatar_button') };
+        const acts = { export: () => clickNative('#export_button'), replace: () => dropdownAction('replace_update'), rename: () => dropdownAction('renameCharButton'), avatar: () => clickNative('#add_avatar_button'), delete: () => {
+            // 删除是全站最危险的操作：先在我们这儿两步确认，再点原生删除
+            // （原生那边自己也有确认弹窗的话就是再确认一次，宁可多点一下）。
+            const b = container.querySelector('[data-act="delete"]');
+            if (!b) return;
+            if (!b.dataset.armed) {
+                b.dataset.armed = '1';
+                b.textContent = '确认删除';
+                b.classList.add('is-armed');
+                setTimeout(() => { delete b.dataset.armed; b.textContent = '删除'; b.classList.remove('is-armed'); }, 2500);
+                return;
+            }
+            clickNative('#delete_button');
+        } };
         container.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => acts[b.dataset.act]?.()));
         container.querySelectorAll('[data-card]').forEach(b => b.addEventListener('click', () => {
             if (b.dataset.card === 'world') worldOpen = !worldOpen; else presetOpen = !presetOpen;

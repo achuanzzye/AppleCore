@@ -2213,6 +2213,7 @@ body.applecore-char-stage-on #rm_PinAndTabs {
     display: flex;
     justify-content: center;
     gap: 10px;
+    flex-wrap: wrap;
 }
 .accd-actions button {
     flex: 0 0 auto;
@@ -2224,6 +2225,16 @@ body.applecore-char-stage-on #rm_PinAndTabs {
     color: var(--SmartThemeBodyColor);
     font-size: 0.9em;
     cursor: pointer;
+}
+/* 删除是危险操作：常态红色描边，点一次变实心红“确认删除” */
+.accd-actions button.is-danger {
+    color: #e5484d;
+    border-color: color-mix(in srgb, #e5484d 55%, var(--SmartThemeBorderColor));
+}
+.accd-actions button.is-armed {
+    background: #e5484d;
+    border-color: #e5484d;
+    color: #fff;
 }
 .accd-foot {
     display: flex;
