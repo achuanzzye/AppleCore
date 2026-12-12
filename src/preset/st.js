@@ -78,6 +78,28 @@ export function getPromptOrder() {
     }
 }
 
+/**
+ * 当前预设数据里真实存在的条目 id（prompts 定义 + prompt_order），拿不到返回 null。
+ * 切预设时 oai_settings 整体换新（名字/extensions/prompts 同步更新），但 DOM 列表
+ * 可能还停在上一个预设（render 被 park 住或还没跑）——所以「条目在不在当前预设」
+ * 只能问这里，不能问画面。拿 DOM 的 id 去清理新预设的分组数据会把成员全删光
+ * （2026-12-12 实测：导入带柏宝箱分组的预设，组全变空组沉底）。
+ */
+export function getPresetPromptIds() {
+    const oai = getOaiSettings();
+    if (!oai) return null;
+    const ids = new Set();
+    if (Array.isArray(oai.prompts)) {
+        for (const p of oai.prompts) if (p?.identifier) ids.add(p.identifier);
+    }
+    if (Array.isArray(oai.prompt_order)) {
+        for (const entry of oai.prompt_order) {
+            for (const e of entry?.order ?? []) if (e?.identifier) ids.add(e.identifier);
+        }
+    }
+    return ids.size ? ids : null;
+}
+
 /** prompt_order 改动后让 ST 落盘 / 重渲染（尽力而为）。 */
 export function savePromptOrder() {
     const pm = getPromptManager();

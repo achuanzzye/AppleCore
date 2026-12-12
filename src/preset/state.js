@@ -14,7 +14,7 @@
 // 记在 prompts[id].ownEnabled 里；开组时按 ownEnabled 原样恢复。ST 只认 prompt_order，
 // 所以遮罩必须落到这一层才真的有效——这是 v1 选定的实现，ownEnabled 就是为此存在的账本。
 
-import { getOaiSettings, getPromptOrder, getPresetName, savePromptOrder } from './st.js';
+import { getOaiSettings, getPresetPromptIds, getPromptOrder, getPresetName, savePromptOrder } from './st.js';
 
 const OUR_PATH = ['applecore', 'presetPromptGroups'];
 const BAIBAI_PATH = ['baibaiToolkit', 'presetPromptGroups'];
@@ -117,7 +117,6 @@ export class GroupState {
 
     /** 删掉已不存在的条目/分组引用，分组 order 重排为连续整数。 */
     normalize(orderIds) {
-        const validIds = new Set(orderIds);
         const seen = new Set();
         this.groups = this.groups
             .filter(g => g && typeof g === 'object' && g.id && !seen.has(g.id) && seen.add(g.id))
@@ -132,14 +131,17 @@ export class GroupState {
             .sort((a, b) => a.order - b.order)
             .map((g, i) => ({ ...g, order: i }));
         const groupIds = new Set(this.groups.map(g => g.id));
-        // 空 id 列表只可能是渲染中途/接口没就绪的瞬时状态，绝不能当成
-        // 「条目全删了」把归属映射清光（2026-12-09 实测事故：装饰在列表
-        // 被原生清空重建的瞬间跑了一遍，映射被清，随后自动保存把空映射
-        // 存进了预设，全部分组变空组）。有 id 时才做失效清理。
-        if (validIds.size) {
-            for (const id of Object.keys(this.prompts)) {
-                if (!validIds.has(id) || !groupIds.has(this.prompts[id]?.groupId)) delete this.prompts[id];
-            }
+        // 归属清理的 id 依据只能用预设数据（见 st.js getPresetPromptIds），传入的
+        // DOM 顺序只作并集兜底（防预设数据不全时误删）；拿不到预设数据就只清
+        // 分组引用、不清归属——宁可留几个死条目的归属，也不能把活成员删光。
+        // 空 id 列表同理：渲染中途的瞬时状态，绝不能当成「条目全删了」
+        // （2026-12-09 实测事故：装饰在列表被原生清空重建的瞬间跑了一遍，
+        // 映射被清，随后自动保存把空映射存进了预设，全部分组变空组）。
+        const presetIds = getPresetPromptIds();
+        const validIds = presetIds ? new Set([...presetIds, ...(orderIds ?? [])]) : null;
+        for (const id of Object.keys(this.prompts)) {
+            if (!groupIds.has(this.prompts[id]?.groupId)) delete this.prompts[id];
+            else if (validIds && !validIds.has(id)) delete this.prompts[id];
         }
     }
 

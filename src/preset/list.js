@@ -18,7 +18,7 @@
 //   的下方，只能靠落点命中补这一手。
 //   分组名一律行内编辑（不用 ST 弹窗，它的 INPUT 类型在 TT 上是坏的），删除用两步确认。
 
-import { getPresetChangedEventName, getPromptOrder, getPresetName, onStEvent, savePromptOrder } from './st.js';
+import { getPresetChangedEventName, getPresetPromptIds, getPromptOrder, getPresetName, onStEvent, savePromptOrder } from './st.js';
 
 const LIST_ID = 'completion_prompt_manager_list';
 const MENU_ID = 'applecore_group_menu';
@@ -132,8 +132,18 @@ export function initList({ state, autosave }) {
      */
     function firstEnableNormalise() {
         if (state.normalizedOnce) return;
-        state.normalizedOnce = true;
         const ids = currentOrderIds();
+        // 列表还停在上一个预设时（切预设后 render 没跟上），别把一次性归位
+        // 消耗在旧条目上，等新列表进来后的下一遍装饰再做。判断：画面上的 id
+        // 大多不在当前预设数据里 = 画面是旧的。内置条目每个预设都有，所以
+        // 不能看「有没有交集」，要看占比（2026-12-12 实测：切回原预设分组
+        // 也乱、重启才恢复，就是归位和清理都跑在了旧画面上）。
+        const presetIds = getPresetPromptIds();
+        if (presetIds && ids.length) {
+            const hits = ids.filter(id => presetIds.has(id)).length;
+            if (hits / ids.length < 0.5) return;
+        }
+        state.normalizedOnce = true;
         const wanted = state.segmentNormalizedOrder(ids);
         if (!wanted) return;
         const order = getPromptOrder();
