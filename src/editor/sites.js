@@ -73,6 +73,16 @@ export function initSites({ siteEnabled }) {
                 if (el instanceof HTMLTextAreaElement && !getHandle(el) && visible(el)) void mount(el, site);
             });
         }
+        // 弹窗类挂载点会被酒馆复用同一个 textarea：编辑下一条时源框的值已被换掉，
+        // 编辑器还停在上一条的内容上（2026-12-12 实测：预设条目连着编辑，
+        // 第二条显示的还是第一条）。扫描由点击/弹窗出现触发，此时把可见且
+        // 未聚焦的编辑器与源框对齐；常驻三处同理（切角色后画面先到、值后到）。
+        for (const handle of allHandles()) {
+            const site = handleSites.get(handle.source);
+            if (!site || FOCUS.some(s => s.key === site.key)) continue;
+            // 源框挂载后是 display:none，可见性看编辑器外壳
+            if (visible(handle.wrapper) && !handle.hasFocus()) handle.syncFromSource();
+        }
         // 清理：元素已不在 DOM 的动态挂载
         for (const handle of allHandles()) {
             if (!handle.source.isConnected) { handle.destroy(); handleSites.delete(handle.source); }
@@ -101,6 +111,16 @@ export function initSites({ siteEnabled }) {
     // 用户点进框里也能立刻挂上，能被聚焦说明它此刻可见） ----
     function onFocusIn(event) {
         const target = event.target;
+        // 焦点进入已挂载的编辑器前先与源框对齐：弹窗复用时源框值已换成下一条，
+        // 扫描的几百毫秒窗口内用户就点进来打字的话，不对齐会把上一条的内容
+        // 写进这一条。值相同（正常编辑中途点出又点回）时是对齐的空操作。
+        if (target instanceof Node) {
+            for (const handle of allHandles()) {
+                const site = handleSites.get(handle.source);
+                if (!site || FOCUS.some(s => s.key === site.key)) continue;
+                if (handle.wrapper.contains(target)) { handle.syncFromSource(); break; }
+            }
+        }
         if (!(target instanceof HTMLTextAreaElement) || getHandle(target)) return;
         for (const site of [...PERSISTENT, ...FOCUS, ...DYNAMIC]) {
             if (target.matches(site.selector)) {
