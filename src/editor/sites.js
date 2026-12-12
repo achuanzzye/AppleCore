@@ -93,11 +93,29 @@ export function initSites({ siteEnabled }) {
         }
     }
 
-    // ---- 观察：弹窗/世界书条目等 DOM 出现时扫描（防抖） ----
+    // ---- 观察：弹窗/世界书条目等 DOM 出现时扫描（防抖）；弹窗显示时立刻对齐 ----
+    // 弹窗显示就是改祖先节点的 style/class/open，观察者回调是微任务，
+    // 在浏览器绘制下一帧之前跑——内容在露面之前就与源框对齐，
+    // 不会先闪上一条、几百毫秒后再刷新（2026-12-12 实测能明显看到刷新）。
+    function syncOnPopupShow(records) {
+        for (const handle of allHandles()) {
+            const site = handleSites.get(handle.source);
+            if (!site || FOCUS.some(s => s.key === site.key)) continue;
+            if (handle.hasFocus()) continue;
+            if (records.some(r => r.target instanceof Node && r.target.contains(handle.wrapper))) {
+                handle.syncFromSource();
+            }
+        }
+    }
     let scanTimer = 0;
     const scheduleScan = () => { clearTimeout(scanTimer); scanTimer = setTimeout(scanDynamic, 200); };
-    const observer = new MutationObserver(scheduleScan);
-    observer.observe(document.body, { childList: true, subtree: true });
+    const observer = new MutationObserver(records => { syncOnPopupShow(records); scheduleScan(); });
+    observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['style', 'class', 'open', 'hidden'],
+    });
 
     // ---- 点击扫描：抽屉展开不产生 DOM 增删，靠点击后的扫描补挂（如世界书条目展开） ----
     let clickTimer = 0;
