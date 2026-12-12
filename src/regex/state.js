@@ -62,8 +62,12 @@ export class RegexGroupState {
             .sort((a, b) => a.order - b.order)
             .map((g, i) => ({ ...g, order: i }));
         const groupIds = new Set(this.groups.map(g => g.id));
+        // 空 id 列表 = 脚本数据还没就绪的瞬时状态，绝不能当成「脚本全删了」
+        // 清光归属（与预设分组 2026-12-09 的事故同类，那边还因此丢过导入预设
+        // 的整套分组）。id 列表为空时只清分组引用。
         for (const id of Object.keys(this.scripts)) {
-            if (!validIds.has(id) || !groupIds.has(this.scripts[id]?.groupId)) delete this.scripts[id];
+            if (!groupIds.has(this.scripts[id]?.groupId)) delete this.scripts[id];
+            else if (validIds.size && !validIds.has(id)) delete this.scripts[id];
         }
     }
 

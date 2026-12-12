@@ -46,6 +46,29 @@ function isEmptyState(state) {
     return !state || (!state.groups?.length && !Object.keys(state.prompts ?? {}).length);
 }
 
+/**
+ * 当前预设数据里真实存在的条目 id（prompts 定义 + prompt_order），拿不到返回 null。
+ * 这是归属清理唯一可信的依据：切预设时 oai_settings 整体换新（名字/extensions/
+ * prompts 同步更新），但 DOM 列表可能还停在上一个预设（render 被 park 住或还没跑）。
+ * 拿 DOM 的 id 去清理新预设的分组数据，会把成员全删光——导入带柏宝箱分组的预设
+ * 时实测：组全变空组沉底，只剩 main 等每个预设都有的内置条目还挂着，且迁移路径
+ * 当场 save + 清柏宝箱叶子，删得不可恢复。
+ */
+function presetPromptIds() {
+    const oai = getOaiSettings();
+    if (!oai) return null;
+    const ids = new Set();
+    if (Array.isArray(oai.prompts)) {
+        for (const p of oai.prompts) if (p?.identifier) ids.add(p.identifier);
+    }
+    if (Array.isArray(oai.prompt_order)) {
+        for (const entry of oai.prompt_order) {
+            for (const e of entry?.order ?? []) if (e?.identifier) ids.add(e.identifier);
+        }
+    }
+    return ids.size ? ids : null;
+}
+
 function clone(state) {
     return state ? JSON.parse(JSON.stringify(state)) : null;
 }
@@ -117,7 +140,6 @@ export class GroupState {
 
     /** 删掉已不存在的条目/分组引用，分组 order 重排为连续整数。 */
     normalize(orderIds) {
-        const validIds = new Set(orderIds);
         const seen = new Set();
         this.groups = this.groups
             .filter(g => g && typeof g === 'object' && g.id && !seen.has(g.id) && seen.add(g.id))
@@ -132,14 +154,17 @@ export class GroupState {
             .sort((a, b) => a.order - b.order)
             .map((g, i) => ({ ...g, order: i }));
         const groupIds = new Set(this.groups.map(g => g.id));
-        // 空 id 列表只可能是渲染中途/接口没就绪的瞬时状态，绝不能当成
-        // 「条目全删了」把归属映射清光（2026-12-09 实测事故：装饰在列表
-        // 被原生清空重建的瞬间跑了一遍，映射被清，随后自动保存把空映射
-        // 存进了预设，全部分组变空组）。有 id 时才做失效清理。
-        if (validIds.size) {
-            for (const id of Object.keys(this.prompts)) {
-                if (!validIds.has(id) || !groupIds.has(this.prompts[id]?.groupId)) delete this.prompts[id];
-            }
+        // 归属清理的 id 依据只能用预设数据（见 presetPromptIds），传入的 DOM 顺序
+        // 只作并集兜底（防预设数据不全时误删）；拿不到预设数据就只清分组引用、
+        // 不清归属——宁可留几个死条目的归属，也不能把活成员删光。空 id 列表同理：
+        // 渲染中途的瞬时状态，绝不能当成「条目全删了」（2026-12-09 实测事故：
+        // 装饰在列表被原生清空重建的瞬间跑了一遍，映射被清，随后自动保存把空
+        // 映射存进了预设，全部分组变空组）。
+        const presetIds = presetPromptIds();
+        const validIds = presetIds ? new Set([...presetIds, ...(orderIds ?? [])]) : null;
+        for (const id of Object.keys(this.prompts)) {
+            if (!groupIds.has(this.prompts[id]?.groupId)) delete this.prompts[id];
+            else if (validIds && !validIds.has(id)) delete this.prompts[id];
         }
     }
 
