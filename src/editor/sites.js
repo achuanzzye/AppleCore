@@ -53,9 +53,8 @@ export function initSites({ siteEnabled }) {
     let destroyed = false;
     /** 动态/常驻挂载的来源标记：source -> site 定义（用于分项关闭时摘除） */
     const handleSites = new Map();
-    /** 点了酒馆助手脚本内容旁的放大图标后，等放大弹窗的内容框挂上就直接进
-     *  全屏的截止时间（用户要求一次点到位，不用进弹窗后再点工具条全屏）；
-     *  关掉全屏回到放大弹窗，确认/取消照旧。 */
+    /** 点了酒馆助手脚本内容旁的放大图标后，等内容框挂上就直接进全屏的截止
+     *  时间（不经酒馆助手的放大弹窗）；关掉全屏回到编辑脚本弹窗。 */
     let pendingTaFullscreenUntil = 0;
 
     const visible = el => el.offsetParent !== null || el.offsetHeight > 0;
@@ -135,8 +134,10 @@ export function initSites({ siteEnabled }) {
     let clickTimer = 0;
     function onClickCapture(event) {
         clearTimeout(clickTimer);
-        // 酒馆助手脚本内容旁的放大图标：记下意图并尽快扫描，放大弹窗的
-        // 内容框一挂上就直接全屏（见 mount）。只认内容那个容器（里面有
+        // 酒馆助手脚本内容旁的放大图标：不让它开放大弹窗（用户不想要那一层），
+        // 直接全屏我们的编辑器——预览态先替她点「展开编辑」把内容框弄出来，
+        // 挂上就进全屏（见 mount）；关掉全屏回到编辑脚本弹窗，改动已同步进
+        // Vue 数据，外层取消仍可整体放弃。只认内容那个容器（里面有
         // JavaScript 内容框或展开编辑预览），作者备注/变量的放大图标不算。
         const maximizeIcon = event.target instanceof Element
             ? event.target.closest('.TH-popup .TH-script-editor-container .fa-maximize')
@@ -147,6 +148,21 @@ export function initSites({ siteEnabled }) {
             || container.querySelector('.fa-angles-down')
         );
         if (isContentContainer && siteEnabled('taScript')) {
+            const inline = container.querySelector('textarea[placeholder*="JavaScript"]');
+            const expandBtn = container.querySelector('.fa-angles-down')?.closest('button');
+            if (inline || expandBtn) {
+                event.preventDefault();
+                event.stopPropagation();
+                if (inline && getHandle(inline)) {
+                    openEditorFullscreen(inline);
+                } else {
+                    pendingTaFullscreenUntil = Date.now() + 3000;
+                    expandBtn?.click();
+                    clickTimer = setTimeout(scanDynamic, 80);
+                }
+                return;
+            }
+            // 兜底：认不出结构就放行原生弹窗，挂上后照样进全屏
             pendingTaFullscreenUntil = Date.now() + 3000;
             clickTimer = setTimeout(scanDynamic, 80);
             return;
