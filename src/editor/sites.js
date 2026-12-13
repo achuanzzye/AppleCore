@@ -31,13 +31,19 @@ const DYNAMIC = [
     { selector: 'textarea[id$="prompt_manager_popup_entry_form_fields"]', key: 'preset', language: 'json', sync: 'input', inputDelay: 400, format: JSON_FORMAT },
     { selector: '.regex_replace_string', key: 'regex', language: 'replace', sync: 'input', inputDelay: 250 },
     { selector: '.regex_trim_strings', key: 'regex', language: 'macro', sync: 'input', inputDelay: 250 },
+    // 酒馆助手脚本编辑：内容框（展开编辑的三行框 + 放大弹窗的全高框）都是普通
+    // textarea，靠 placeholder 里的 JavaScript 认（作者备注框没有，不挂）。
+    // 它是 Vue v-model，只认 input 事件更新数据，所以 sync 必须发 input 且
+    // 延迟要短，失焦再补发一次（见 onFocusOut），免得点确认时丢最后几个字。
+    // 三行框太矮，minHeight 撑高；放大框本身全高，不受影响。
+    { selector: '.TH-popup textarea[placeholder*="JavaScript"]', key: 'taScript', language: 'javascript', sync: 'input', inputDelay: 100, minHeight: '38vh' },
 ];
 
 const FOCUS = [
     { selector: '.qr--set-itemMessage', key: 'quickReply', language: 'macro', sync: 'input', inputDelay: 200 },
 ];
 
-const ALL_KEYS = ['worldBook', 'preset', 'regex', 'quickReply', 'description', 'persona', 'customCss'];
+const ALL_KEYS = ['worldBook', 'preset', 'regex', 'quickReply', 'description', 'persona', 'customCss', 'taScript'];
 
 /**
  * @param {{ siteEnabled: (key: string) => boolean }} options
@@ -47,6 +53,9 @@ export function initSites({ siteEnabled }) {
     let destroyed = false;
     /** 动态/常驻挂载的来源标记：source -> site 定义（用于分项关闭时摘除） */
     const handleSites = new Map();
+    /** 点了酒馆助手脚本内容旁的放大图标后，等内容框挂上就直接进全屏的截止
+     *  时间（不经酒馆助手的放大弹窗）；关掉全屏回到编辑脚本弹窗。 */
+    let pendingTaFullscreenUntil = 0;
 
     const visible = el => el.offsetParent !== null || el.offsetHeight > 0;
 
@@ -54,11 +63,16 @@ export function initSites({ siteEnabled }) {
         if (destroyed || !siteEnabled(site.key) || getHandle(source)) return;
         const handle = await mountEditor(source, site);
         if (handle) handleSites.set(source, site);
-        if (destroyed && handle) { handle.destroy(); handleSites.delete(source); }
+        if (destroyed && handle) { handle.destroy(); handleSites.delete(source); return; }
+        if (handle && site.key === 'taScript' && Date.now() < pendingTaFullscreenUntil) {
+            pendingTaFullscreenUntil = 0;
+            openEditorFullscreen(source);
+        }
     }
 
     function scanDynamic() {
         if (destroyed) return;
+        autoExpandTaScript();
         // 常驻三处也走扫描：抽屉一打开（点击/切换角色都会触发扫描）就挂上，
         // 和 TT 的「界面建好即挂载」一致，不等用户点进框里。不可见时不挂
         // （隐藏状态量到的高度是 0）。已挂的靠对账保持同步。
@@ -107,9 +121,26 @@ export function initSites({ siteEnabled }) {
             }
         }
     }
+    // 酒馆助手脚本编辑：长脚本默认是只读预览，要点「展开编辑」才出内容框。
+    // 用户要求默认就展开——替她点掉。观察者回调里立刻点（微任务，赶在
+    // 绘制前），预览基本不露面；扫描里再兜底一次。按钮打标记防重复点，
+    // 那是个 toggle，点两次又收回去了。
+    function autoExpandTaScript() {
+        if (destroyed || !siteEnabled('taScript')) return false;
+        const btn = document.querySelector('.TH-popup .TH-script-editor-container .fa-angles-down')
+            ?.closest('button');
+        if (!btn || btn.dataset.applecoreExpanded) return false;
+        btn.dataset.applecoreExpanded = '1';
+        btn.click();
+        return true;
+    }
     let scanTimer = 0;
-    const scheduleScan = () => { clearTimeout(scanTimer); scanTimer = setTimeout(scanDynamic, 200); };
-    const observer = new MutationObserver(records => { syncOnPopupShow(records); scheduleScan(); });
+    const scheduleScan = (delay = 200) => { clearTimeout(scanTimer); scanTimer = setTimeout(scanDynamic, delay); };
+    const observer = new MutationObserver(records => {
+        syncOnPopupShow(records);
+        // 刚替她展开：内容框马上出现，尽快扫描挂编辑器，少露原生框
+        scheduleScan(autoExpandTaScript() ? 60 : 200);
+    });
     observer.observe(document.body, {
         childList: true,
         subtree: true,
@@ -119,8 +150,41 @@ export function initSites({ siteEnabled }) {
 
     // ---- 点击扫描：抽屉展开不产生 DOM 增删，靠点击后的扫描补挂（如世界书条目展开） ----
     let clickTimer = 0;
-    function onClickCapture() {
+    function onClickCapture(event) {
         clearTimeout(clickTimer);
+        // 酒馆助手脚本内容旁的放大图标：不让它开放大弹窗（用户不想要那一层），
+        // 直接全屏我们的编辑器——预览态先替她点「展开编辑」把内容框弄出来，
+        // 挂上就进全屏（见 mount）；关掉全屏回到编辑脚本弹窗，改动已同步进
+        // Vue 数据，外层取消仍可整体放弃。只认内容那个容器（里面有
+        // JavaScript 内容框或展开编辑预览），作者备注/变量的放大图标不算。
+        const maximizeIcon = event.target instanceof Element
+            ? event.target.closest('.TH-popup .TH-script-editor-container .fa-maximize')
+            : null;
+        const container = maximizeIcon?.closest('.TH-script-editor-container');
+        const isContentContainer = !!container && (
+            container.querySelector('textarea[placeholder*="JavaScript"]')
+            || container.querySelector('.fa-angles-down')
+        );
+        if (isContentContainer && siteEnabled('taScript')) {
+            const inline = container.querySelector('textarea[placeholder*="JavaScript"]');
+            const expandBtn = container.querySelector('.fa-angles-down')?.closest('button');
+            if (inline || expandBtn) {
+                event.preventDefault();
+                event.stopPropagation();
+                if (inline && getHandle(inline)) {
+                    openEditorFullscreen(inline);
+                } else {
+                    pendingTaFullscreenUntil = Date.now() + 3000;
+                    expandBtn?.click();
+                    clickTimer = setTimeout(scanDynamic, 80);
+                }
+                return;
+            }
+            // 兜底：认不出结构就放行原生弹窗，挂上后照样进全屏
+            pendingTaFullscreenUntil = Date.now() + 3000;
+            clickTimer = setTimeout(scanDynamic, 80);
+            return;
+        }
         clickTimer = setTimeout(scanDynamic, 350);
     }
     document.addEventListener('click', onClickCapture, true);
@@ -169,6 +233,10 @@ export function initSites({ siteEnabled }) {
                 handleSites.delete(handle.source);
             } else if (PERSISTENT.some(s => s.key === site.key)) {
                 handle.flush({ change: true });
+            } else if (site.sync === 'input') {
+                // 动态挂载点里靠 input 事件同步的（酒馆助手 Vue v-model）：
+                // 失焦补发一次，点确认/保存时数据已是最新，不丢最后几个字
+                handle.flush({ input: true });
             }
         }
     }

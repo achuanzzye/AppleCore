@@ -64,10 +64,11 @@ export function allHandles() {
 /**
  * @param {HTMLTextAreaElement} source
  * @param {{ language?: string|null, format?: {label:string, run:(text:string)=>string}|null,
- *           sync?: 'silent'|'input', inputDelay?: number, onChange?: () => void }} [options]
+ *           sync?: 'silent'|'input', inputDelay?: number, minHeight?: string,
+ *           onChange?: () => void }} [options]
  * @returns {Promise<object|null>} handle 或 null（已挂载/TT 已挂载/元素已失效）
  */
-export async function mountEditor(source, { language = null, format = null, sync = 'silent', inputDelay = 250, onChange = null } = {}) {
+export async function mountEditor(source, { language = null, format = null, sync = 'silent', inputDelay = 250, minHeight = null, onChange = null } = {}) {
     if (!(source instanceof HTMLTextAreaElement)) return null;
     if (mounted.has(source)) return mounted.get(source);
     // TT 的编辑器在场就让路（用户还没关 TT 编辑器时不双挂）
@@ -91,7 +92,9 @@ export async function mountEditor(source, { language = null, format = null, sync
     const wrapper = document.createElement('div');
     wrapper.className = 'applecore-cm-editor';
     wrapper.style.flex = sourceStyle.flex;
-    wrapper.style.minHeight = sourceStyle.minHeight;
+    // minHeight 覆盖：源框太矮的挂载点（酒馆助手三行框）把编辑器撑高；
+    // 源框本身高的（放大弹窗）不受影响，height 仍按源框量
+    wrapper.style.minHeight = minHeight ?? sourceStyle.minHeight;
     wrapper.style.font = sourceStyle.font;
     wrapper.style.textAlign = sourceStyle.textAlign;
     wrapper.style.backgroundColor = sourceStyle.backgroundColor;
@@ -184,8 +187,13 @@ export function openEditorFullscreen(source) {
     const { width, height, flex } = handle.wrapper.style;
     const overlay = document.createElement('dialog');
     overlay.className = 'applecore-cm-fullscreen';
-    // 浮层是 body 级 UI：拦下指针事件，免得酒馆的抽屉自动关闭把背后的抽屉关掉
-    for (const type of ['touchstart', 'touchend', 'pointerdown', 'mousedown', 'click']) {
+    // 浮层是 body 级 UI：拦下指针事件，免得酒馆的抽屉自动关闭把背后的抽屉关掉。
+    // touchmove 也要拦：酒馆助手弹窗的 body-scroll-lock 在 document 上
+    // preventDefault 所有 touchmove，它靠弹窗内的 touchstart 记起始位置判断
+    // 能不能滚；全屏的 touchstart 被我们拦下后它判断失灵，会把编辑器滚动
+    // 一起锁死（2026-12-13 实测全屏划不动）。拦在浮层上它就看不见，
+    // 编辑器自己的滚动照常。
+    for (const type of ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'mousedown', 'click']) {
         overlay.addEventListener(type, event => event.stopPropagation());
     }
     const bar = document.createElement('div');
