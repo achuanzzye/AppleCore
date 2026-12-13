@@ -31,13 +31,19 @@ const DYNAMIC = [
     { selector: 'textarea[id$="prompt_manager_popup_entry_form_fields"]', key: 'preset', language: 'json', sync: 'input', inputDelay: 400, format: JSON_FORMAT },
     { selector: '.regex_replace_string', key: 'regex', language: 'replace', sync: 'input', inputDelay: 250 },
     { selector: '.regex_trim_strings', key: 'regex', language: 'macro', sync: 'input', inputDelay: 250 },
+    // 酒馆助手脚本编辑：内容框（展开编辑的三行框 + 放大弹窗的全高框）都是普通
+    // textarea，靠 placeholder 里的 JavaScript 认（作者备注框没有，不挂）。
+    // 它是 Vue v-model，只认 input 事件更新数据，所以 sync 必须发 input 且
+    // 延迟要短，失焦再补发一次（见 onFocusOut），免得点确认时丢最后几个字。
+    // 三行框太矮，minHeight 撑高；放大框本身全高，不受影响。
+    { selector: '.TH-popup textarea[placeholder*="JavaScript"]', key: 'taScript', language: 'javascript', sync: 'input', inputDelay: 100, minHeight: '38vh' },
 ];
 
 const FOCUS = [
     { selector: '.qr--set-itemMessage', key: 'quickReply', language: 'macro', sync: 'input', inputDelay: 200 },
 ];
 
-const ALL_KEYS = ['worldBook', 'preset', 'regex', 'quickReply', 'description', 'persona', 'customCss'];
+const ALL_KEYS = ['worldBook', 'preset', 'regex', 'quickReply', 'description', 'persona', 'customCss', 'taScript'];
 
 /**
  * @param {{ siteEnabled: (key: string) => boolean }} options
@@ -169,6 +175,10 @@ export function initSites({ siteEnabled }) {
                 handleSites.delete(handle.source);
             } else if (PERSISTENT.some(s => s.key === site.key)) {
                 handle.flush({ change: true });
+            } else if (site.sync === 'input') {
+                // 动态挂载点里靠 input 事件同步的（酒馆助手 Vue v-model）：
+                // 失焦补发一次，点确认/保存时数据已是最新，不丢最后几个字
+                handle.flush({ input: true });
             }
         }
     }

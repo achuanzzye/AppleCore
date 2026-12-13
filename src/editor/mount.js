@@ -64,10 +64,11 @@ export function allHandles() {
 /**
  * @param {HTMLTextAreaElement} source
  * @param {{ language?: string|null, format?: {label:string, run:(text:string)=>string}|null,
- *           sync?: 'silent'|'input', inputDelay?: number, onChange?: () => void }} [options]
+ *           sync?: 'silent'|'input', inputDelay?: number, minHeight?: string,
+ *           onChange?: () => void }} [options]
  * @returns {Promise<object|null>} handle 或 null（已挂载/TT 已挂载/元素已失效）
  */
-export async function mountEditor(source, { language = null, format = null, sync = 'silent', inputDelay = 250, onChange = null } = {}) {
+export async function mountEditor(source, { language = null, format = null, sync = 'silent', inputDelay = 250, minHeight = null, onChange = null } = {}) {
     if (!(source instanceof HTMLTextAreaElement)) return null;
     if (mounted.has(source)) return mounted.get(source);
     // TT 的编辑器在场就让路（用户还没关 TT 编辑器时不双挂）
@@ -91,7 +92,9 @@ export async function mountEditor(source, { language = null, format = null, sync
     const wrapper = document.createElement('div');
     wrapper.className = 'applecore-cm-editor';
     wrapper.style.flex = sourceStyle.flex;
-    wrapper.style.minHeight = sourceStyle.minHeight;
+    // minHeight 覆盖：源框太矮的挂载点（酒馆助手三行框）把编辑器撑高；
+    // 源框本身高的（放大弹窗）不受影响，height 仍按源框量
+    wrapper.style.minHeight = minHeight ?? sourceStyle.minHeight;
     wrapper.style.font = sourceStyle.font;
     wrapper.style.textAlign = sourceStyle.textAlign;
     wrapper.style.backgroundColor = sourceStyle.backgroundColor;

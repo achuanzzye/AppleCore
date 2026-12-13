@@ -21,6 +21,7 @@ export default {
         { key: 'description', label: '角色描述', type: 'checkbox', default: true },
         { key: 'persona', label: '人设描述', type: 'checkbox', default: true },
         { key: 'customCss', label: '自定义 CSS', type: 'checkbox', default: true },
+        { key: 'taScript', label: '酒馆助手脚本', type: 'checkbox', default: true },
     ],
     init(ctx) {
         return initSites({ siteEnabled: key => ctx.settings[key] !== false });
