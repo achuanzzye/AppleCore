@@ -53,8 +53,9 @@ export function initSites({ siteEnabled }) {
     let destroyed = false;
     /** 动态/常驻挂载的来源标记：source -> site 定义（用于分项关闭时摘除） */
     const handleSites = new Map();
-    /** 点了酒馆助手「展开编辑」后等内容框挂上就直接进全屏的截止时间（用户要求
-     *  一次点到位，不用展开后再点工具条全屏）；关掉全屏回到展开态的框里。 */
+    /** 点了酒馆助手脚本内容旁的放大图标后，等放大弹窗的内容框挂上就直接进
+     *  全屏的截止时间（用户要求一次点到位，不用进弹窗后再点工具条全屏）；
+     *  关掉全屏回到放大弹窗，确认/取消照旧。 */
     let pendingTaFullscreenUntil = 0;
 
     const visible = el => el.offsetParent !== null || el.offsetHeight > 0;
@@ -134,12 +135,18 @@ export function initSites({ siteEnabled }) {
     let clickTimer = 0;
     function onClickCapture(event) {
         clearTimeout(clickTimer);
-        // 酒馆助手脚本预览的「展开编辑」按钮（双下箭头图标认，不靠文案）：
-        // 记下意图并尽快扫描，内容框一挂上就直接全屏（见 mount）
-        const expandBtn = event.target instanceof Element
-            ? event.target.closest('.TH-popup .TH-script-editor-container button')
+        // 酒馆助手脚本内容旁的放大图标：记下意图并尽快扫描，放大弹窗的
+        // 内容框一挂上就直接全屏（见 mount）。只认内容那个容器（里面有
+        // JavaScript 内容框或展开编辑预览），作者备注/变量的放大图标不算。
+        const maximizeIcon = event.target instanceof Element
+            ? event.target.closest('.TH-popup .TH-script-editor-container .fa-maximize')
             : null;
-        if (expandBtn?.querySelector('.fa-angles-down') && siteEnabled('taScript')) {
+        const container = maximizeIcon?.closest('.TH-script-editor-container');
+        const isContentContainer = !!container && (
+            container.querySelector('textarea[placeholder*="JavaScript"]')
+            || container.querySelector('.fa-angles-down')
+        );
+        if (isContentContainer && siteEnabled('taScript')) {
             pendingTaFullscreenUntil = Date.now() + 3000;
             clickTimer = setTimeout(scanDynamic, 80);
             return;
