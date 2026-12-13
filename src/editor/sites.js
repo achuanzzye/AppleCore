@@ -72,13 +72,7 @@ export function initSites({ siteEnabled }) {
 
     function scanDynamic() {
         if (destroyed) return;
-        // 酒馆助手脚本编辑：长脚本默认是只读预览，要点「展开编辑」才出内容框。
-        // 用户要求默认就展开——扫描时替她点掉，编辑器直接挂上。点完预览就
-        // 没了，不会重复点；内容框随后被下面的动态扫描挂载。
-        if (siteEnabled('taScript')) {
-            document.querySelector('.TH-popup .TH-script-editor-container .fa-angles-down')
-                ?.closest('button')?.click();
-        }
+        autoExpandTaScript();
         // 常驻三处也走扫描：抽屉一打开（点击/切换角色都会触发扫描）就挂上，
         // 和 TT 的「界面建好即挂载」一致，不等用户点进框里。不可见时不挂
         // （隐藏状态量到的高度是 0）。已挂的靠对账保持同步。
@@ -127,9 +121,26 @@ export function initSites({ siteEnabled }) {
             }
         }
     }
+    // 酒馆助手脚本编辑：长脚本默认是只读预览，要点「展开编辑」才出内容框。
+    // 用户要求默认就展开——替她点掉。观察者回调里立刻点（微任务，赶在
+    // 绘制前），预览基本不露面；扫描里再兜底一次。按钮打标记防重复点，
+    // 那是个 toggle，点两次又收回去了。
+    function autoExpandTaScript() {
+        if (destroyed || !siteEnabled('taScript')) return false;
+        const btn = document.querySelector('.TH-popup .TH-script-editor-container .fa-angles-down')
+            ?.closest('button');
+        if (!btn || btn.dataset.applecoreExpanded) return false;
+        btn.dataset.applecoreExpanded = '1';
+        btn.click();
+        return true;
+    }
     let scanTimer = 0;
-    const scheduleScan = () => { clearTimeout(scanTimer); scanTimer = setTimeout(scanDynamic, 200); };
-    const observer = new MutationObserver(records => { syncOnPopupShow(records); scheduleScan(); });
+    const scheduleScan = (delay = 200) => { clearTimeout(scanTimer); scanTimer = setTimeout(scanDynamic, delay); };
+    const observer = new MutationObserver(records => {
+        syncOnPopupShow(records);
+        // 刚替她展开：内容框马上出现，尽快扫描挂编辑器，少露原生框
+        scheduleScan(autoExpandTaScript() ? 60 : 200);
+    });
     observer.observe(document.body, {
         childList: true,
         subtree: true,
