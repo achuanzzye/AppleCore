@@ -187,8 +187,13 @@ export function openEditorFullscreen(source) {
     const { width, height, flex } = handle.wrapper.style;
     const overlay = document.createElement('dialog');
     overlay.className = 'applecore-cm-fullscreen';
-    // 浮层是 body 级 UI：拦下指针事件，免得酒馆的抽屉自动关闭把背后的抽屉关掉
-    for (const type of ['touchstart', 'touchend', 'pointerdown', 'mousedown', 'click']) {
+    // 浮层是 body 级 UI：拦下指针事件，免得酒馆的抽屉自动关闭把背后的抽屉关掉。
+    // touchmove 也要拦：酒馆助手弹窗的 body-scroll-lock 在 document 上
+    // preventDefault 所有 touchmove，它靠弹窗内的 touchstart 记起始位置判断
+    // 能不能滚；全屏的 touchstart 被我们拦下后它判断失灵，会把编辑器滚动
+    // 一起锁死（2026-12-13 实测全屏划不动）。拦在浮层上它就看不见，
+    // 编辑器自己的滚动照常。
+    for (const type of ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'mousedown', 'click']) {
         overlay.addEventListener(type, event => event.stopPropagation());
     }
     const bar = document.createElement('div');
