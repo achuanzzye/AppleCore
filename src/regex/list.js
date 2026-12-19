@@ -104,7 +104,11 @@ export function initRegexLists({ adapters }) {
 
     /** 把数据数组与 DOM 行一起重排成 wanted 顺序（分段归位用）。 */
     function applyOrder(scope, wanted) {
+        // 重复 id（预设作者复制脚本时常见）下按 id 重排永远排不齐，
+        // 每轮装饰都搬 DOM → 观察者无限循环卡死。直接跳过重排。
+        if (new Set(wanted).size !== wanted.length) return;
         const scripts = scope.adapter.getScripts();
+        if (new Set(scripts.map(s => s.id)).size !== scripts.length) return;
         const byId = new Map(scripts.map(s => [s.id, s]));
         if (scripts.length && wanted.every(id => byId.has(id))) {
             scope.adapter.saveScripts(wanted.map(id => byId.get(id)));
@@ -135,6 +139,9 @@ export function initRegexLists({ adapters }) {
         if (!list) return;
         const dataIds = scope.adapter.getScripts().map(s => s.id).filter(Boolean);
         if (!dataIds.length) return;
+        // 重复 id 时顺序永远对不齐，强行 append 会和观察者互相触发卡死页面
+        // （2026-12-19 朋友预设正则：折叠组漏出一截成员、刷新后酒馆打不开）。
+        if (new Set(dataIds).size !== dataIds.length) return;
         const rows = [...list.querySelectorAll('.regex-script-label[id]')];
         if (rows.length !== dataIds.length) return;
         if (rows.every((el, i) => el.id === dataIds[i])) return;
@@ -372,7 +379,10 @@ export function initRegexLists({ adapters }) {
             }
             const byId = new Map(scope.adapter.getScripts().map(s => [s.id, s]));
             const bulkOn = !!document.getElementById('regex_bulk_edit')?.checked;
-            for (const [id, row] of items) {
+            // 遍历所有行而不是 items Map：重复 id 的行在 Map 里只剩最后一行，
+            // 其余行永远没装饰类 → needsDecorate 恒真、折叠也藏不住它们。
+            for (const row of list.querySelectorAll('.regex-script-label[id]')) {
+                const id = row.id;
                 const gid = scope.state.groupOf(id);
                 const group = gid ? scope.state.groupById(gid) : null;
                 row.classList.add('applecore-decorated');
