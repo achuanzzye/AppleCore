@@ -156,6 +156,7 @@ export function initRegexLists({ adapters }) {
             <span class="applecore-group-name" title="点击折叠/展开">${escapeHtml(group.name)}</span>
             <span class="applecore-group-count">${count}</span>
             <span class="applecore-group-actions">
+                <span class="applecore-group-export" title="导出整组"><i class="fa-solid fa-file-export"></i></span>
                 <span class="applecore-group-rename" title="重命名"><i class="fa-solid fa-pen"></i></span>
                 <span class="applecore-group-toggle" title="整组开关"><i class="fa-solid ${group.enabled ? 'fa-toggle-on' : 'fa-toggle-off'}"></i></span>
                 <span class="applecore-group-delete" title="${keepArm ? '再点一次删除分组' : '删除分组（脚本保留）'}"><i class="fa-solid ${keepArm ? 'fa-check' : 'fa-trash-can'}"></i></span>
@@ -526,7 +527,23 @@ export function initRegexLists({ adapters }) {
         if (!group) return;
         if (e.target.closest('.applecore-group-grip')) return;
         e.preventDefault(); e.stopPropagation();
-        if (e.target.closest('.applecore-group-toggle')) {
+        if (e.target.closest('.applecore-group-export')) {
+            // 整组导出：成员脚本按当前顺序打包成原生导入认的数组 JSON，
+            // 标签字段本来就常驻在对象上，导入回来自动重建这一组。
+            scope.state.syncLabels(scope.adapter.getScripts());
+            const members = scope.adapter.getScripts()
+                .filter(s => scope.state.groupOf(s.id) === group.id);
+            if (!members.length) return;
+            const blob = new Blob([JSON.stringify(members, null, 4)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `regex-${group.name.replace(/[\\/:*?"<>|]/g, '_')}.json`;
+            document.body.append(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+        } else if (e.target.closest('.applecore-group-toggle')) {
             const scripts = scope.adapter.getScripts();
             scope.state.setGroupEnabled(group.id, !group.enabled, scripts);
             scope.adapter.saveScripts(scripts);
