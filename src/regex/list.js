@@ -78,8 +78,15 @@ export function initRegexLists({ adapters }) {
     }
 
     // 收尾三件套（语义同预设分组）：真改动 / 纯视图改动 / 位置改动。
-    const afterMutation = (scope) => { syncApiOrder(scope); scope.state.save(); decorate(scope); };
-    const afterSilentChange = (scope) => { scope.state.save(); decorate(scope); };
+    // 标签必须在 decorate 的认领之前先同步：删组/移出后成员身上还挂着旧标签，
+    // 若先认领再同步，刚删掉的组会被标签当场复活（实测删不掉）。
+    const syncLabelsNow = (scope) => {
+        if (scope.state.syncLabels(scope.adapter.getScripts())) {
+            scope.adapter.saveScripts(scope.adapter.getScripts());
+        }
+    };
+    const afterMutation = (scope) => { syncApiOrder(scope); scope.state.save(); syncLabelsNow(scope); decorate(scope); };
+    const afterSilentChange = (scope) => { scope.state.save(); syncLabelsNow(scope); decorate(scope); };
     const afterPositionChange = (scope) => {
         const list = $list(scope);
         if (list) scope.state.recomputeFromSegments(readSegments(list));
@@ -95,13 +102,8 @@ export function initRegexLists({ adapters }) {
         }
     }
 
-    /** 首次为某 scope 启用分组时把同组成员聚拢成段（会话内只做一次）。 */
-    function firstEnableNormalise(scope) {
-        if (scope.state.normalizedOnce) return;
-        scope.state.normalizedOnce = true;
-        const ids = currentOrderIds(scope);
-        const wanted = scope.state.segmentNormalizedOrder(ids);
-        if (!wanted) return;
+    /** 把数据数组与 DOM 行一起重排成 wanted 顺序（分段归位用）。 */
+    function applyOrder(scope, wanted) {
         const scripts = scope.adapter.getScripts();
         const byId = new Map(scripts.map(s => [s.id, s]));
         if (scripts.length && wanted.every(id => byId.has(id))) {
@@ -112,6 +114,14 @@ export function initRegexLists({ adapters }) {
             const nodes = new Map([...list.querySelectorAll('.regex-script-label[id]')].map(el => [el.id, el]));
             for (const id of wanted) { const el = nodes.get(id); if (el) list.append(el); }
         }
+    }
+
+    /** 首次为某 scope 启用分组时把同组成员聚拢成段（会话内只做一次）。 */
+    function firstEnableNormalise(scope) {
+        if (scope.state.normalizedOnce) return;
+        scope.state.normalizedOnce = true;
+        const wanted = scope.state.segmentNormalizedOrder(currentOrderIds(scope));
+        if (wanted) applyOrder(scope, wanted);
     }
 
     /**
@@ -153,6 +163,7 @@ export function initRegexLists({ adapters }) {
             <span class="applecore-group-name" title="点击折叠/展开">${escapeHtml(group.name)}</span>
             <span class="applecore-group-count">${count}</span>
             <span class="applecore-group-actions">
+                <span class="applecore-group-export" title="导出整组"><i class="fa-solid fa-file-export"></i></span>
                 <span class="applecore-group-rename" title="重命名"><i class="fa-solid fa-pen"></i></span>
                 <span class="applecore-group-toggle" title="整组开关"><i class="fa-solid ${group.enabled ? 'fa-toggle-on' : 'fa-toggle-off'}"></i></span>
                 <span class="applecore-group-delete" title="${keepArm ? '再点一次删除分组' : '删除分组（脚本保留）'}"><i class="fa-solid ${keepArm ? 'fa-check' : 'fa-trash-can'}"></i></span>
@@ -289,6 +300,15 @@ export function initRegexLists({ adapters }) {
             // 再贴行）：数据里有脚本但 DOM 一行都没有时先别装饰——把分组头插进空列表，
             // 等原生行落地后会被顶成乱序。行一落地观察者会立刻再跑一轮，那时再装饰。
             if (!list.querySelector('.regex-script-label[id]') && scope.adapter.getScripts().length) return;
+            // 分组标签：先认领导入带进来的（按组名重建分组并聚拢成段），
+            // 再把当前分组状态同步回脚本对象的标签字段，原生导出即自带分组。
+            if (scope.state.adoptLabels(scope.adapter.getScripts())) {
+                const wanted = scope.state.segmentNormalizedOrder(currentOrderIds(scope));
+                if (wanted) applyOrder(scope, wanted);
+            }
+            if (scope.state.syncLabels(scope.adapter.getScripts())) {
+                scope.adapter.saveScripts(scope.adapter.getScripts());
+            }
             firstEnableNormalise(scope);
             repairDomOrder(scope);
             const ids = currentOrderIds(scope);
@@ -514,7 +534,23 @@ export function initRegexLists({ adapters }) {
         if (!group) return;
         if (e.target.closest('.applecore-group-grip')) return;
         e.preventDefault(); e.stopPropagation();
-        if (e.target.closest('.applecore-group-toggle')) {
+        if (e.target.closest('.applecore-group-export')) {
+            // 整组导出：成员脚本按当前顺序打包成原生导入认的数组 JSON，
+            // 标签字段本来就常驻在对象上，导入回来自动重建这一组。
+            scope.state.syncLabels(scope.adapter.getScripts());
+            const members = scope.adapter.getScripts()
+                .filter(s => scope.state.groupOf(s.id) === group.id);
+            if (!members.length) return;
+            const blob = new Blob([JSON.stringify(members, null, 4)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `regex-${group.name.replace(/[\\/:*?"<>|]/g, '_')}.json`;
+            document.body.append(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+        } else if (e.target.closest('.applecore-group-toggle')) {
             const scripts = scope.adapter.getScripts();
             scope.state.setGroupEnabled(group.id, !group.enabled, scripts);
             scope.adapter.saveScripts(scripts);

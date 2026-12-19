@@ -8,7 +8,7 @@ import { initRegexLists } from '../regex/list.js';
 export default {
     id: 'regex-groups',
     title: '正则分组',
-    desc: '给正则脚本分组：拖拽排序、整组开关、折叠；全局 / 预设 / 角色三个列表各自一份',
+    desc: '给正则脚本分组：拖拽排序、整组开关、折叠；全局 / 预设 / 角色三个列表各自一份，导出自带分组标签、导入自动重建',
     category: '分组',
     fields: [],
     init(ctx) {

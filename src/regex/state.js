@@ -197,6 +197,78 @@ export class RegexGroupState {
         this.save();
     }
 
+    // ---- 分组标签（常驻脚本对象，导出自带、导入重建）----
+    // ST 原生导出把脚本对象整个打包、原生导入整包收下（只换新 id），多出的字段
+    // 不会被剥掉（源码核实）。所以把组名写进每条脚本的 applecore_group 字段，
+    // 原生单条/批量导出就自带分组；导入回来时 adoptLabels 按组名重建。
+    // 组被关掉时另带 applecore_group_off + 每条自己的 applecore_own_disabled，
+    // 遮罩账本也能原样恢复。空组没有成员可贴标签，导出带不走（可接受）。
+
+    /** 把标签同步进脚本数组（分组状态是权威，标签只是它的影子）。有改动返回 true。 */
+    syncLabels(scripts) {
+        if (!Array.isArray(scripts)) return false;
+        let changed = false;
+        for (const script of scripts) {
+            const meta = this.scripts[script.id];
+            const group = meta?.groupId ? this.groupById(meta.groupId) : null;
+            const want = group ? group.name : undefined;
+            if (script.applecore_group !== want) {
+                if (want === undefined) delete script.applecore_group;
+                else script.applecore_group = want;
+                changed = true;
+            }
+            const wantOff = group && !group.enabled ? true : undefined;
+            if (script.applecore_group_off !== wantOff) {
+                if (wantOff === undefined) delete script.applecore_group_off;
+                else script.applecore_group_off = true;
+                changed = true;
+            }
+            const wantOwn = meta?.ownDisabled !== undefined ? !!meta.ownDisabled : undefined;
+            if (script.applecore_own_disabled !== wantOwn) {
+                if (wantOwn === undefined) delete script.applecore_own_disabled;
+                else script.applecore_own_disabled = wantOwn;
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    /**
+     * 认领带标签但还没归属的脚本（导入进来的，或分组数据丢失后剩下的）：
+     * 按组名找现有组、没有就新建，成员归进去；带 off 标签的组恢复关闭状态与账本。
+     * 已有归属的脚本不动（状态权威，标签随后由 syncLabels 刷正，所以用户主动
+     * 移出分组后标签已被清掉，不会复活）。有认领返回 true。
+     */
+    adoptLabels(scripts) {
+        if (!Array.isArray(scripts)) return false;
+        let changed = false;
+        for (const script of scripts) {
+            const name = typeof script.applecore_group === 'string' ? script.applecore_group.trim() : '';
+            if (!name || this.groupOf(script.id)) continue;
+            let group = this.groups.find(g => g.name === name);
+            if (!group) {
+                group = {
+                    id: `acg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+                    name,
+                    order: this.groups.length,
+                    collapsed: false,
+                    enabled: true,
+                    beforeKey: null,
+                };
+                this.groups.push(group);
+            }
+            const meta = { groupId: group.id };
+            if (script.applecore_group_off) {
+                group.enabled = false;
+                if (typeof script.applecore_own_disabled === 'boolean') meta.ownDisabled = script.applecore_own_disabled;
+            }
+            this.scripts[script.id] = meta;
+            changed = true;
+        }
+        if (changed) this.save();
+        return changed;
+    }
+
     /** 分段归位：返回新顺序（脚本 id 数组）让每组成员连续，无需改动时返回 null。逻辑同预设分组。 */
     segmentNormalizedOrder(orderIds) {
         const firstIndex = new Map();
