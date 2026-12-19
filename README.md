@@ -74,6 +74,8 @@ export default {
 
 **组开关是遮罩**：关组不会改成员自己的开关。实现上，关组时把成员在 `prompt_order` 里的 `enabled` 压为 `false`（ST 只认这一层），同时把成员原本的开关记在 `prompts[条目id].ownEnabled` 里；重新开组时按账本原样恢复。组关着的时候单独点某个成员的开关，翻转的是它的账本值，条目本身保持关闭，组打开后生效。
 
+**导出自带分组**：每条已分组脚本的对象上常驻一个 `applecore_group` 标签字段（组关着时另带 `applecore_group_off` 与各自的 `applecore_own_disabled` 账本）。ST 原生导出把脚本对象整个打包、原生导入整包收下（只换新 id），所以单条/批量导出都自带分组，导入回来按组名自动重建分组并聚拢成段；没装 AppleCore 的人导入也不受影响。空组没有成员可贴标签，导出带不走。
+
 **怎么用**：酒馆原生 prompt 操作行（插入/删除/导入/导出那排）的末尾多了一个文件夹「新建分组」图标——点完直接生成一个「未命名分组」并在分组头里就地改名（回车或点别处确认，Esc 取消）；点分组名或铅笔图标也是同样的行内改名，不弹任何窗（ST 的通用弹窗 INPUT 类型在 TT 上是坏的，全程不用）。每个条目右侧多一个分组按钮，菜单里有「移动到分组 / 移出分组 / 以此条目创建分组 / 上移 / 下移」。分组头上还有折叠箭头、整组开关（图标式，点一下整组开/关）和删除——删除是两步：点一次垃圾桶它变对勾，再点一次才真删（条目保留、回未分组），点别处或等 2.5 秒自动取消。
 
 **拖拽**：条目用酒馆原生就挂在列表上的 jQuery UI sortable，松手后按 DOM 位置重算归属（位置式）。整组拖拽走拖柄上的指针事件，用落点指示线模型：按住拖柄上下拖时不搬任何节点，只在会落下的位置画一条主题色指示线，松手才把整段一次性搬过去结算；靠近屏幕上下边缘会自动滚屏。之所以不用「实时搬节点」，是实测发现它会和原生 sortable、列表重装饰互相打架（分组跳到末尾、只能一条条挪）。为防原生 sortable 抢手势，分组头被写进它的 `cancel` 选项（关闭模块时原样还原），拖柄的 pointerdown/touchstart 也在列表捕获阶段被拦下。条目菜单里有上下移可作保底。
@@ -88,7 +90,7 @@ export default {
 
 给酒馆正则面板的三个列表加分组：全局（Global Scripts）、预设（Preset Scripts）、角色（Scoped Scripts），每个列表各自一份分组。面板里开「正则分组」即生效。
 
-**数据存哪**：按作用域分开——全局存扩展设置 `AppleCore.regexGroups.global`；预设存预设自身 `extensions.applecore.regexGroups`（随预设导出/导入走）；角色按角色头像存扩展设置 `AppleCore.regexGroups.scoped[头像]`（不往角色卡里写我们的元数据，脚本本体仍在卡里）。若发现柏宝箱的正则分组（设置里的 `baiBaiToolkit.regexListGroups.scopes`、预设里的 `extensions.baibaiToolkit.regexGroups`）而我们的键不存在，会自动采纳一次并做分段归一化；我们的键一旦存在（哪怕是空的）即为准，不会反复采纳。脚本顺序的落盘走 ST 自己的通道（全局改 `extension_settings.regex`、预设走 PresetManager 的扩展字段、角色走 writeExtensionField），某个通道拿不到时退化为「只改 DOM」，下一次原生拖拽保存会按 DOM 顺序把我们的改动一起存下。
+**数据存哪**：按作用域分开——全局存扩展设置 `AppleCore.regexGroups.global`；预设存预设自身 `extensions.applecore.regexGroups`（随预设导出/导入走）；角色按角色头像存扩展设置 `AppleCore.regexGroups.scoped[头像]`。若发现柏宝箱的正则分组（设置里的 `baiBaiToolkit.regexListGroups.scopes`、预设里的 `extensions.baibaiToolkit.regexGroups`）而我们的键不存在，会自动采纳一次并做分段归一化；我们的键一旦存在（哪怕是空的）即为准，不会反复采纳。脚本顺序的落盘走 ST 自己的通道（全局改 `extension_settings.regex`、预设走 PresetManager 的扩展字段、角色走 writeExtensionField），某个通道拿不到时退化为「只改 DOM」，下一次原生拖拽保存会按 DOM 顺序把我们的改动一起存下。
 
 **分段模型**：与预设分组一致——一个组 = 列表里一段连续脚本，视觉顺序 = 执行顺序（ST 的 regex engine 按数组顺序执行，已按源码核实）。这点和柏宝箱不同：它另有一套元数据顺序，显示顺序和执行顺序是两套东西；我们只有一套，不会脱节。
 

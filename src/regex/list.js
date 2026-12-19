@@ -95,13 +95,8 @@ export function initRegexLists({ adapters }) {
         }
     }
 
-    /** 首次为某 scope 启用分组时把同组成员聚拢成段（会话内只做一次）。 */
-    function firstEnableNormalise(scope) {
-        if (scope.state.normalizedOnce) return;
-        scope.state.normalizedOnce = true;
-        const ids = currentOrderIds(scope);
-        const wanted = scope.state.segmentNormalizedOrder(ids);
-        if (!wanted) return;
+    /** 把数据数组与 DOM 行一起重排成 wanted 顺序（分段归位用）。 */
+    function applyOrder(scope, wanted) {
         const scripts = scope.adapter.getScripts();
         const byId = new Map(scripts.map(s => [s.id, s]));
         if (scripts.length && wanted.every(id => byId.has(id))) {
@@ -112,6 +107,14 @@ export function initRegexLists({ adapters }) {
             const nodes = new Map([...list.querySelectorAll('.regex-script-label[id]')].map(el => [el.id, el]));
             for (const id of wanted) { const el = nodes.get(id); if (el) list.append(el); }
         }
+    }
+
+    /** 首次为某 scope 启用分组时把同组成员聚拢成段（会话内只做一次）。 */
+    function firstEnableNormalise(scope) {
+        if (scope.state.normalizedOnce) return;
+        scope.state.normalizedOnce = true;
+        const wanted = scope.state.segmentNormalizedOrder(currentOrderIds(scope));
+        if (wanted) applyOrder(scope, wanted);
     }
 
     /**
@@ -289,6 +292,15 @@ export function initRegexLists({ adapters }) {
             // 再贴行）：数据里有脚本但 DOM 一行都没有时先别装饰——把分组头插进空列表，
             // 等原生行落地后会被顶成乱序。行一落地观察者会立刻再跑一轮，那时再装饰。
             if (!list.querySelector('.regex-script-label[id]') && scope.adapter.getScripts().length) return;
+            // 分组标签：先认领导入带进来的（按组名重建分组并聚拢成段），
+            // 再把当前分组状态同步回脚本对象的标签字段，原生导出即自带分组。
+            if (scope.state.adoptLabels(scope.adapter.getScripts())) {
+                const wanted = scope.state.segmentNormalizedOrder(currentOrderIds(scope));
+                if (wanted) applyOrder(scope, wanted);
+            }
+            if (scope.state.syncLabels(scope.adapter.getScripts())) {
+                scope.adapter.saveScripts(scope.adapter.getScripts());
+            }
             firstEnableNormalise(scope);
             repairDomOrder(scope);
             const ids = currentOrderIds(scope);
