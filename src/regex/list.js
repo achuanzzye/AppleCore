@@ -78,8 +78,15 @@ export function initRegexLists({ adapters }) {
     }
 
     // 收尾三件套（语义同预设分组）：真改动 / 纯视图改动 / 位置改动。
-    const afterMutation = (scope) => { syncApiOrder(scope); scope.state.save(); decorate(scope); };
-    const afterSilentChange = (scope) => { scope.state.save(); decorate(scope); };
+    // 标签必须在 decorate 的认领之前先同步：删组/移出后成员身上还挂着旧标签，
+    // 若先认领再同步，刚删掉的组会被标签当场复活（实测删不掉）。
+    const syncLabelsNow = (scope) => {
+        if (scope.state.syncLabels(scope.adapter.getScripts())) {
+            scope.adapter.saveScripts(scope.adapter.getScripts());
+        }
+    };
+    const afterMutation = (scope) => { syncApiOrder(scope); scope.state.save(); syncLabelsNow(scope); decorate(scope); };
+    const afterSilentChange = (scope) => { scope.state.save(); syncLabelsNow(scope); decorate(scope); };
     const afterPositionChange = (scope) => {
         const list = $list(scope);
         if (list) scope.state.recomputeFromSegments(readSegments(list));
