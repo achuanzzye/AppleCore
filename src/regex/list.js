@@ -104,7 +104,11 @@ export function initRegexLists({ adapters }) {
 
     /** 把数据数组与 DOM 行一起重排成 wanted 顺序（分段归位用）。 */
     function applyOrder(scope, wanted) {
+        // 重复 id（预设作者复制脚本时常见）下按 id 重排永远排不齐，
+        // 每轮装饰都搬 DOM → 观察者无限循环卡死。直接跳过重排。
+        if (new Set(wanted).size !== wanted.length) return;
         const scripts = scope.adapter.getScripts();
+        if (new Set(scripts.map(s => s.id)).size !== scripts.length) return;
         const byId = new Map(scripts.map(s => [s.id, s]));
         if (scripts.length && wanted.every(id => byId.has(id))) {
             scope.adapter.saveScripts(wanted.map(id => byId.get(id)));
@@ -135,6 +139,9 @@ export function initRegexLists({ adapters }) {
         if (!list) return;
         const dataIds = scope.adapter.getScripts().map(s => s.id).filter(Boolean);
         if (!dataIds.length) return;
+        // 重复 id 时顺序永远对不齐，强行 append 会和观察者互相触发卡死页面
+        // （2026-12-19 朋友预设正则：折叠组漏出一截成员、刷新后酒馆打不开）。
+        if (new Set(dataIds).size !== dataIds.length) return;
         const rows = [...list.querySelectorAll('.regex-script-label[id]')];
         if (rows.length !== dataIds.length) return;
         if (rows.every((el, i) => el.id === dataIds[i])) return;
@@ -302,12 +309,33 @@ export function initRegexLists({ adapters }) {
             if (!list.querySelector('.regex-script-label[id]') && scope.adapter.getScripts().length) return;
             // 分组标签：先认领导入带进来的（按组名重建分组并聚拢成段），
             // 再把当前分组状态同步回脚本对象的标签字段，原生导出即自带分组。
-            if (scope.state.adoptLabels(scope.adapter.getScripts())) {
-                const wanted = scope.state.segmentNormalizedOrder(currentOrderIds(scope));
-                if (wanted) applyOrder(scope, wanted);
-            }
-            if (scope.state.syncLabels(scope.adapter.getScripts())) {
-                scope.adapter.saveScripts(scope.adapter.getScripts());
+            // 签名守卫：同一份期望状态只落盘一次。预设 scope 的 saveScripts 走
+            // writePresetExtensionField（连带全量 saveSettings + savePreset），
+            // 若宿主那次写入没真正落到 getScripts 读的那份数据上，syncLabels
+            // 会每轮都报「有改动」，保存→重渲染→观察者→再保存形成风暴把页面
+            // 卡死（2026-12-19 朋友 TT 预设正则分组后刷新打不开，疑似此路）。
+            const labelSig = JSON.stringify([
+                scope.state.identity,
+                scope.state.groups.map(g => [g.id, g.name, g.enabled]),
+                scope.state.scripts,
+                scope.adapter.getScripts().map(s => s.id),
+            ]);
+            if (scope.labelSig !== labelSig) {
+                scope.labelSig = labelSig;
+                if (scope.state.adoptLabels(scope.adapter.getScripts())) {
+                    const wanted = scope.state.segmentNormalizedOrder(currentOrderIds(scope));
+                    if (wanted) applyOrder(scope, wanted);
+                    // 认领改了归属，签名随之更新，避免下一轮重复走
+                    scope.labelSig = JSON.stringify([
+                        scope.state.identity,
+                        scope.state.groups.map(g => [g.id, g.name, g.enabled]),
+                        scope.state.scripts,
+                        scope.adapter.getScripts().map(s => s.id),
+                    ]);
+                }
+                if (scope.state.syncLabels(scope.adapter.getScripts())) {
+                    scope.adapter.saveScripts(scope.adapter.getScripts());
+                }
             }
             firstEnableNormalise(scope);
             repairDomOrder(scope);
@@ -351,7 +379,10 @@ export function initRegexLists({ adapters }) {
             }
             const byId = new Map(scope.adapter.getScripts().map(s => [s.id, s]));
             const bulkOn = !!document.getElementById('regex_bulk_edit')?.checked;
-            for (const [id, row] of items) {
+            // 遍历所有行而不是 items Map：重复 id 的行在 Map 里只剩最后一行，
+            // 其余行永远没装饰类 → needsDecorate 恒真、折叠也藏不住它们。
+            for (const row of list.querySelectorAll('.regex-script-label[id]')) {
+                const id = row.id;
                 const gid = scope.state.groupOf(id);
                 const group = gid ? scope.state.groupById(gid) : null;
                 row.classList.add('applecore-decorated');
