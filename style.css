@@ -268,7 +268,9 @@
 
 /* 预设分组：成员状态。折叠隐藏这条必须压得过条目行的 display:grid，
    选择器分量和那条对齐（都带 .applecore-groups-on + li），再靠 :not 排除双保险 */
-#completion_prompt_manager_list.applecore-groups-on li.applecore-member-collapsed {
+/* 特异性拉满：Airwave 等主题用三 ID 选择器给禁用条目 display:flex!important，
+   分量不够时折叠组的禁用成员会漏出来藏不住（2026-12-20 实测）。 */
+#top-settings-holder #left-nav-panel #completion_prompt_manager #completion_prompt_manager_list.applecore-groups-on li.applecore-member-collapsed {
     display: none !important;
 }
 #completion_prompt_manager_list .applecore-member-group-off {
