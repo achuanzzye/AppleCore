@@ -8,6 +8,7 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 export function mountTypographyUi(container, { settings, save, apply, effectiveScheme }) {
     let editId = settings.currentSchemeId;
     let editVariant = 'day'; // 正在编辑日间还是夜间颜色（日夜只影响颜色，其余共享）
+    let deleteFontArmed = null;
     const foldOpen = { layout: true, color: false, library: false };
     const fold = (key, title, body) => `<details class="applecore_typo_fold" data-fold="${key}"${foldOpen[key] ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
     const editScheme = () => schemeById(settings, editId);
@@ -93,7 +94,9 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
                 <option value="night"${settings.dayNightMode === 'night' ? ' selected' : ''}>夜间</option></select>`)}
             `)}
             ${fold('library', '字库与备份', `
-            ${settings.importedFonts.map((f) => `<div class="applecore_typo_fontrow"><span>${esc(f.name)}</span><button type="button" class="menu_button" data-act="delete-font" data-id="${f.id}">删除</button></div>`).join('')}
+            ${settings.importedFonts.length
+                ? settings.importedFonts.map((f) => `<div class="applecore_typo_fontrow"><span>${esc(f.name)}</span><button type="button" class="menu_button" data-act="delete-font" data-id="${f.id}">${deleteFontArmed === f.id ? '确认删除' : '删除'}</button></div>`).join('')
+                : '<div class="applecore_typo_note">还没有导入的字体，导入后在这里管理删除。</div>'}
             <div class="applecore_typo_btns applecore_typo_btnrow">
                 <button type="button" class="menu_button" data-act="import-font">导入字体文件</button>
                 <button type="button" class="menu_button" data-act="export">导出备份</button>
@@ -223,6 +226,8 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
         if (act === 'edit-day' || act === 'edit-night') { editVariant = act === 'edit-day' ? 'day' : 'night'; render(); }
         if (act === 'delete-font') {
             const id = btn.dataset.id;
+            if (deleteFontArmed !== id) { deleteFontArmed = id; render(); setTimeout(() => { if (deleteFontArmed === id) { deleteFontArmed = null; render(); } }, 2500); return; }
+            deleteFontArmed = null;
             settings.importedFonts = settings.importedFonts.filter((f) => f.id !== id);
             settings.schemes.forEach((s) => {
                 if (s.fontId === id) s.fontId = '';
