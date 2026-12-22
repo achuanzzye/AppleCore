@@ -1,17 +1,19 @@
 // 字体排版面板 UI：模块启用时注入到面板里自己的模块块下方（字段区同理，关掉即隐藏）。
 // 粗粒度、手机可操作：预览块在最上面，改什么立刻在预览和聊天里看到。
-import { BUILTIN_FONTS, DECORATIONS, decorSpacingMode, decorationCss, exportBackup, newId, parseBackup, schemeById } from './core.js';
+import { BUILTIN_FONTS, COLOR_KEYS, DECORATIONS, decorSpacingMode, decorationCss, exportBackup, newId, parseBackup, schemeById } from './core.js';
 import { deleteImportedFont, ensureFont, familyOf, saveImportedFont } from './fonts.js';
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function mountTypographyUi(container, { settings, save, apply, effectiveScheme }) {
     let editId = settings.currentSchemeId;
-    let editVariant = 'day'; // 正在编辑套里的日间还是夜间 variant
+    let editVariant = 'day'; // 正在编辑日间还是夜间颜色（日夜只影响颜色，其余共享）
     const foldOpen = { layout: true, color: false, library: false };
     const fold = (key, title, body) => `<details class="applecore_typo_fold" data-fold="${key}"${foldOpen[key] ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
     const editScheme = () => schemeById(settings, editId);
-    const editVar = () => editScheme()[editVariant];
+    // 编辑视图 = 共享字段 + 所选日夜颜色集；写入时颜色键落 day/night，其余落方案顶层
+    const editVar = () => ({ ...editScheme(), ...editScheme()[editVariant] });
+    const targetOf = (key) => (COLOR_KEYS.includes(key) ? editScheme()[editVariant] : editScheme());
 
     const fontOptions = (value, emptyLabel) => [
         `<option value=""${!value ? ' selected' : ''}>${emptyLabel}</option>`,
@@ -54,6 +56,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
                 <button type="button" class="menu_button" data-act="edit-day" aria-pressed="${editVariant === 'day'}">日间</button>
                 <button type="button" class="menu_button" data-act="edit-night" aria-pressed="${editVariant === 'night'}">夜间</button>
             </span></div>
+            <div class="applecore_typo_note">日间/夜间只影响颜色（正文、引用、装饰、底色），字体排版共用一套。</div>
             ${row('正文字体', `<select class="text_pole" data-key="fontId">${fontOptions(sc.fontId, '跟随主题')}</select>`)}
             ${row('引用字体', `<select class="text_pole" data-key="quoteFontId">${fontOptions(sc.quoteFontId, '与正文相同')}</select>`)}
             <label class="applecore_typo_row applecore_typo_checkrow"><span>正则字体优先</span><input type="checkbox" data-key="regexFontFirst"${sc.regexFontFirst ? ' checked' : ''}></label>
@@ -137,7 +140,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
         const el = e.target;
         const key = el.dataset?.key;
         if (!key) return;
-        const sc = editVar();
+        const sc = targetOf(key);
         if (el.type === 'range') {
             sc[key] = Number(el.value);
             const label = container.querySelector(`[data-val="${key}"]`);
@@ -151,14 +154,13 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
 
     container.addEventListener('change', async (e) => {
         const el = e.target;
-        const sc = editVar();
         if (el.dataset?.key && el.type === 'checkbox') {
-            sc[el.dataset.key] = el.checked;
+            targetOf(el.dataset.key)[el.dataset.key] = el.checked;
             changed();
             return;
         }
         if (el.dataset?.key && el.tagName === 'SELECT') {
-            sc[el.dataset.key] = el.value;
+            targetOf(el.dataset.key)[el.dataset.key] = el.value;
             if (el.dataset.key === 'fontId' || el.dataset.key === 'quoteFontId') await ensureFont(el.value);
             if (el.dataset.key === 'decoration') { save(); apply(); render(); return; }
             changed();
@@ -223,10 +225,8 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
             const id = btn.dataset.id;
             settings.importedFonts = settings.importedFonts.filter((f) => f.id !== id);
             settings.schemes.forEach((s) => {
-                for (const v of [s.day, s.night]) {
-                    if (v.fontId === id) v.fontId = '';
-                    if (v.quoteFontId === id) v.quoteFontId = '';
-                }
+                if (s.fontId === id) s.fontId = '';
+                if (s.quoteFontId === id) s.quoteFontId = '';
             });
             await deleteImportedFont(id);
             save(); apply(); render();

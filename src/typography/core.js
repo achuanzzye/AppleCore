@@ -2,7 +2,8 @@
 // 不碰 DOM，node 可直接测（tools/typography-test/test.mjs）。
 // 功能取舍照用户 2026-12-20 定稿：不要字号、不要收藏、不要文字渐变、
 // 引用装饰只管引号文字（不管 markdown > 引用块）。
-// 方案是一套含日间+夜间两个 variant（2026-12-22 用户定稿），不是分开保存。
+// 方案是一套（2026-12-22 用户定稿）：字体/排版/装饰等共享字段在方案顶层，
+// 日间/夜间只各存一套颜色（正文色/引用色/装饰色/引用底色），别的都不影响。
 
 export const DECORATIONS = [
     { id: 'none', label: '无' },
@@ -37,8 +38,22 @@ export function newId(prefix) {
     return `${prefix}-${Date.now().toString(36)}-${seq.toString(36)}`;
 }
 
-/** 一套方案里的单个 variant（日间或夜间）的全部字段。 */
-export function defaultVariant() {
+/** 日夜各自保存的颜色字段（其余字段日夜共享）。 */
+export const COLOR_KEYS = ['colorMode', 'color', 'quoteColorMode', 'quoteColor', 'decorLine', 'decorFill'];
+
+export function defaultColors() {
+    return {
+        colorMode: 'theme',    // theme | custom
+        color: '#8a6d3b',
+        quoteColorMode: 'theme',
+        quoteColor: '#b3543f',
+        decorLine: '#748c80',
+        decorFill: '#849e90',
+    };
+}
+
+/** 日夜共享字段：字体/排版/装饰形状与调整（装饰颜色在 COLOR_KEYS 里）。 */
+export function defaultShared() {
     return {
         fontId: '',            // '' = 跟随主题字体；builtin:* / imported:*
         quoteFontId: '',       // '' = 与正文相同
@@ -46,16 +61,10 @@ export function defaultVariant() {
         lineHeight: 1.6,
         paraSpacing: 0.7,      // em
         indent: 2,             // em，首行缩进（原配套脚本的 2em 归这里管）
-        letterSpacing: 0.04,      // em
+        letterSpacing: 0.04,   // em
         textAlign: 'justify',  // 对齐方式 justify 两端对齐 / left 左对齐
-        colorMode: 'theme',    // theme | custom
-        color: '#8a6d3b',
-        quoteColorMode: 'theme',
-        quoteColor: '#b3543f',
         decoration: 'none',
-        // 引用装饰调整（照 PuppyType initialDecor）：装饰色/底色/粗细/不透明度/底色不透明度/间距留白
-        decorLine: '#748c80',
-        decorFill: '#849e90',
+        // 引用装饰调整（照 PuppyType initialDecor）：粗细/不透明度/底色不透明度/间距留白
         decorThickness: 1,     // px，0.5-4
         decorAlpha: 32,        // %，0-100
         decorTint: 0,          // %，0-100
@@ -65,9 +74,9 @@ export function defaultVariant() {
     };
 }
 
-/** 一套方案 = 日间 variant + 夜间 variant，一起保存（2026-12-22 用户定稿）。 */
+/** 一套方案 = 共享字段 + 日间颜色 + 夜间颜色，一起保存。 */
 export function defaultScheme(name = '默认方案') {
-    return { id: newId('scheme'), name, day: defaultVariant(), night: defaultVariant() };
+    return { id: newId('scheme'), name, ...defaultShared(), day: defaultColors(), night: defaultColors() };
 }
 
 export function defaultSettings() {
@@ -80,9 +89,11 @@ export function defaultSettings() {
     };
 }
 
-function normalizeVariant(raw) {
-    const v = { ...defaultVariant(), ...(raw && typeof raw === 'object' ? raw : {}) };
-    delete v.id; delete v.name; delete v.day; delete v.night;
+const pick = (obj, keys) => Object.fromEntries(keys.filter((k) => obj && k in obj).map((k) => [k, obj[k]]));
+const SHARED_KEYS = Object.keys(defaultShared());
+
+function normalizeShared(raw) {
+    const v = { ...defaultShared(), ...pick(raw, SHARED_KEYS) };
     v.regexFontFirst = v.regexFontFirst === true;
     v.decorThickness = clampNum(v.decorThickness, 0.5, 4, 1);
     v.decorAlpha = clampNum(v.decorAlpha, 0, 100, 32);
@@ -90,6 +101,11 @@ function normalizeVariant(raw) {
     v.decorGap = clampNum(v.decorGap, 0, 8, 0);
     v.decorPadY = clampNum(v.decorPadY, 0, 10, 0);
     v.decorPadX = clampNum(v.decorPadX, 0, 12, 0);
+    return v;
+}
+
+function normalizeColors(raw) {
+    const v = { ...defaultColors(), ...pick(raw, COLOR_KEYS) };
     if (!/^#[0-9a-fA-F]{6}$/.test(String(v.decorLine ?? ''))) v.decorLine = '#748c80';
     if (!/^#[0-9a-fA-F]{6}$/.test(String(v.decorFill ?? ''))) v.decorFill = '#849e90';
     return v;
@@ -98,11 +114,35 @@ function normalizeVariant(raw) {
 const isSet = (sc) => sc && typeof sc === 'object'
     && ((sc.day && typeof sc.day === 'object') || (sc.night && typeof sc.night === 'object'));
 
+/** 归一化一套方案，兼容两种旧形状：
+ * 新形状：共享字段在顶层、day/night 只有颜色；
+ * variant 形状（短暂存在过）：day/night 各是全字段 variant、顶层无共享字段
+ *   -> 共享字段取 day 的，颜色各取各的。 */
+function normalizeScheme(sc) {
+    const day = (sc.day && typeof sc.day === 'object') ? sc.day : sc.night;
+    const night = (sc.night && typeof sc.night === 'object') ? sc.night : sc.day;
+    const sharedRaw = { ...pick(day, SHARED_KEYS), ...pick(sc, SHARED_KEYS) };
+    return {
+        id: sc.id || newId('scheme'),
+        name: sc.name || '方案',
+        ...normalizeShared(sharedRaw),
+        day: normalizeColors(day),
+        night: normalizeColors(night),
+    };
+}
+
+/** 旧扁平方案（全字段）拆成共享 + 颜色。 */
+const splitFlat = (raw) => ({
+    shared: normalizeShared(raw),
+    colors: normalizeColors(raw),
+});
+
 /**
  * 补齐缺失字段（旧数据/导入备份都过一遍）。
- * 旧形状迁移：旧方案是扁平 variant，日间/夜间各存一个（daySchemeId/nightSchemeId）。
- * 两者不同且都存在 -> 合并成一套（day=旧日间、night=旧夜间），current 指向合并套；
- * 其余旧方案各自成套（day=night=自身）；只有一个方案时 day=night=它。
+ * 迁移：(a) variant 形状见 normalizeScheme；
+ * (b) 更旧的扁平形状：日间/夜间各存一个方案（daySchemeId/nightSchemeId），
+ * 两者不同且都存在 -> 合并成一套（共享取日间方案、颜色各取各的），
+ * current 指向合并套；其余扁平方案各自成套（日夜颜色相同）。
  */
 export function normalizeSettings(raw) {
     const base = defaultSettings();
@@ -112,44 +152,31 @@ export function normalizeSettings(raw) {
     delete s.followTheme; delete s.themeBindings;
     if (!Array.isArray(s.schemes) || !s.schemes.length) s.schemes = base.schemes;
 
-    if (s.schemes.every(isSet)) {
-        s.schemes = s.schemes.map((sc) => ({
-            ...sc,
-            id: sc.id || newId('scheme'),
-            name: sc.name || '方案',
-            day: normalizeVariant(sc.day ?? sc.night),
-            night: normalizeVariant(sc.night ?? sc.day),
-        }));
-    } else {
-        // 旧扁平形状（或新旧混杂：已是套的先摊回日间 variant 参与合并判断不成立，
-        // 混杂只会来自手改数据，套的直接保留、扁平的按旧逻辑处理）
-        const sets = s.schemes.filter(isSet).map((sc) => ({
-            ...sc, id: sc.id || newId('scheme'), name: sc.name || '方案',
-            day: normalizeVariant(sc.day ?? sc.night), night: normalizeVariant(sc.night ?? sc.day),
-        }));
-        const flat = s.schemes.filter((sc) => !isSet(sc)).map((sc) => ({
-            id: sc?.id || newId('scheme'), name: sc?.name || '方案', variant: normalizeVariant(sc),
-        }));
+    const sets = s.schemes.filter(isSet).map(normalizeScheme);
+    const flat = s.schemes.filter((sc) => !isSet(sc)).map((sc) => ({
+        id: sc?.id || newId('scheme'), name: sc?.name || '方案', ...splitFlat(sc),
+    }));
+    const migrated = [];
+    if (flat.length) {
         const dayOld = flat.find((f) => f.id === raw.daySchemeId);
         const nightOld = flat.find((f) => f.id === raw.nightSchemeId);
-        const migrated = [];
         if (dayOld && nightOld && dayOld.id !== nightOld.id) {
             const name = (dayOld.name === '日间方案' && nightOld.name === '夜间方案')
                 ? '默认方案' : dayOld.name;
-            migrated.push({ id: dayOld.id, name, day: dayOld.variant, night: nightOld.variant });
+            migrated.push({ id: dayOld.id, name, ...dayOld.shared, day: dayOld.colors, night: nightOld.colors });
             for (const f of flat) {
                 if (f.id === dayOld.id || f.id === nightOld.id) continue;
-                migrated.push({ id: f.id, name: f.name, day: f.variant, night: { ...f.variant } });
+                migrated.push({ id: f.id, name: f.name, ...f.shared, day: f.colors, night: { ...f.colors } });
             }
             s.currentSchemeId = dayOld.id;
         } else {
             for (const f of flat) {
-                migrated.push({ id: f.id, name: f.name, day: f.variant, night: { ...f.variant } });
+                migrated.push({ id: f.id, name: f.name, ...f.shared, day: f.colors, night: { ...f.colors } });
             }
         }
-        s.schemes = [...migrated, ...sets];
-        if (!s.schemes.length) s.schemes = base.schemes;
     }
+    s.schemes = [...migrated, ...sets];
+    if (!s.schemes.length) s.schemes = base.schemes;
     const ids = new Set(s.schemes.map((sc) => sc.id));
     if (!ids.has(s.currentSchemeId)) s.currentSchemeId = s.schemes[0].id;
     if (!['system', 'day', 'night'].includes(s.dayNightMode)) s.dayNightMode = 'system';
@@ -162,15 +189,15 @@ export function schemeById(settings, id) {
 }
 
 /**
- * 当前生效 variant：当前套里按日夜模式取 day/night。
- * 返回 variant 字段 + 套的 id/name + variant:'day'|'night'，供 CSS/预览/面板直接用。
+ * 当前生效方案：共享字段 + 当前日夜的颜色集，摊平成一个对象供 CSS/预览/面板直接用。
+ * 附带套的 id/name 与 variant:'day'|'night'。
  */
 export function resolveScheme(settings, { systemDark = false } = {}) {
-    const set = schemeById(settings, settings.currentSchemeId);
+    const { day, night, ...shared } = schemeById(settings, settings.currentSchemeId);
     const which = settings.dayNightMode === 'day' ? 'day'
         : settings.dayNightMode === 'night' ? 'night'
         : (systemDark ? 'night' : 'day');
-    return { ...set[which], id: set.id, name: set.name, variant: which };
+    return { ...shared, ...(which === 'day' ? day : night), variant: which };
 }
 
 /** 引用是否需要单独包裹样式（装饰/引用字体/引用色任一与正文不同）。 */
@@ -387,7 +414,7 @@ export function exportBackup(settings) {
     return {
         app: 'AppleCore',
         kind: 'typography-backup',
-        version: 2, // v2: 方案是一套含 day/night variant；v1 旧备份导入时自动迁移
+        version: 3, // v3: 日夜只存颜色、其余共享；v1/v2 旧备份导入时自动迁移
         exportedAt: new Date().toISOString(),
         typography: JSON.parse(JSON.stringify(settings)),
     };
