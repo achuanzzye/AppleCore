@@ -61,9 +61,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
             ${row('段距', range('paraSpacing', 0, 1.6, 0.1, 'em'))}
             ${row('首行缩进', range('indent', 0, 3, 0.5, 'em'))}
             ${row('字距', range('letterSpacing', 0, 0.2, 0.01, 'em'))}
-            ${row('对齐方式', `<select class="text_pole" data-key="textAlign">
-                <option value="justify"${sc.textAlign !== 'left' ? ' selected' : ''}>两端对齐</option>
-                <option value="left"${sc.textAlign === 'left' ? ' selected' : ''}>左对齐</option></select>`)}`)}
+            `)}
             ${fold('color', '配色与日夜', `
             <div class="applecore_typo_row"><span>编辑</span><span class="applecore_typo_btns applecore_typo_vartoggle">
                 <button type="button" class="menu_button" data-act="edit-day" aria-pressed="${editVariant === 'day'}">日间</button>
@@ -120,7 +118,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
         const quoteFont = familyOf(sc.quoteFontId) || font;
         box.style.fontFamily = font ? `"${font}", serif` : '';
         box.style.lineHeight = sc.lineHeight;
-        box.style.textAlign = sc.textAlign === 'left' ? 'left' : 'justify';
+        box.style.lineBreak = 'strict'; box.style.hyphens = 'auto'; box.style.webkitHyphens = 'auto';
         box.style.letterSpacing = sc.letterSpacing ? `${sc.letterSpacing}em` : '';
         box.style.color = sc.colorMode === 'custom' ? sc.color : '';
         box.querySelectorAll('p').forEach((p) => {

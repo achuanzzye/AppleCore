@@ -62,7 +62,6 @@ export function defaultShared() {
         paraSpacing: 0.7,      // em
         indent: 2,             // em，首行缩进（原配套脚本的 2em 归这里管）
         letterSpacing: 0.04,   // em
-        textAlign: 'justify',  // 对齐方式 justify 两端对齐 / left 左对齐
         decoration: 'none',
         // 引用装饰调整（照 PuppyType initialDecor）：粗细/不透明度/底色不透明度/间距留白
         decorThickness: 1,     // px，0.5-4
@@ -377,9 +376,9 @@ export function buildCss(scheme, familyOf) {
     const noIndent = 'pre, code, blockquote, table, button, input, textarea, summary, details, [class*="ytg"], [class*="status"]';
     add(`:where(#chat .mes_text :is(${noIndent}), #chat .mes_text :is(${noIndent}) *)${RANK}`,
         'text-indent: 0 !important;');
-    // 对齐方式：正文段落两端对齐/左对齐，豁免同缩进表
-    const align = scheme.textAlign === 'left' ? 'left' : 'justify';
-    add(`:where(#chat .mes_text)${RANK}`, `text-align: ${align} !important;`);
+    // 换行：中文标点严格避头尾（line-break: strict），英文单词断行加连字符（hyphens: auto）
+    add(`:where(#chat .mes_text)${RANK}`,
+        'line-break: strict !important; hyphens: auto !important; -webkit-hyphens: auto !important; overflow-wrap: break-word !important;');
 
     // 正文色（inkRules body）：跳过嵌套引用/斜体/粗体，带 text-fill 压主题渐变字
     if (bodyColor) {
