@@ -43,8 +43,6 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
                 <p>雨の日、コーヒー、そしてお酒。<span class="applecore-quote">“Rainy day.”</span></p>
                 <p><u>圍繞 - 0-6-1-3-Caleb ---☆</u></p>
                 <h6><s><em>Un po'di auto-paralisi,dose di sonno.lo stato di registrazione,25％</em></s></h6>
-                <hr>
-                <p><code>記録者：Zzye</code></p>
             </div>
             <div class="applecore_typo_note">当前生效：${esc(eff.name)} · ${eff.variant === 'night' ? '夜间' : '日间'}</div>
             ${row('编辑方案', `<select class="text_pole" data-act="edit-scheme">${settings.schemes.map((s) => `<option value="${s.id}"${s.id === editId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`)}
@@ -125,16 +123,6 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
             p.style.marginBottom = `${sc.paraSpacing}em`;
             p.style.textIndent = `${sc.indent}em`;
         });
-        // 代码块样式照聊天里主题的实际样式克隆（主题规则常限定 #chat，预览在设置面板里吃不到）
-        const srcCode = document.querySelector('#chat .mes_text code');
-        if (srcCode) {
-            const cs = getComputedStyle(srcCode);
-            box.querySelectorAll('code').forEach((c) => {
-                for (const prop of ['fontFamily','fontSize','color','backgroundColor','backgroundImage','border','borderRadius','padding','boxShadow']) {
-                    c.style[prop] = cs[prop];
-                }
-            });
-        }
         const q = box.querySelector('.applecore-quote');
         if (q) {
             q.style.cssText = '';

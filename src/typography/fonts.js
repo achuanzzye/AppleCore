@@ -99,12 +99,46 @@ export function ensureFont(fontId) {
     return task;
 }
 
+const objectUrls = new Map(); // imported fontId -> blob URL（父文档创建，同源 iframe 可用）
+
+/**
+ * 生成 @font-face CSS 文本，供注入 iframe（父文档 FontFace 不跨 iframe）。
+ * 内置字体 main/dev 两个 src 都写，浏览器自己选能加载的；
+ * 导入字体读 IndexedDB blob 转 object URL（缓存复用）。
+ */
+export async function fontFaceCss(fontId) {
+    const family = familyOf(fontId);
+    if (!family) return '';
+    const builtin = BUILTIN_FONTS.find((f) => f.id === fontId);
+    if (builtin) {
+        const src = builtin.urls.map((u) => `url("${u}") format("woff2")`).join(', ');
+        return `@font-face { font-family: "${family}"; src: ${src}; font-display: swap; }`;
+    }
+    if (fontId.startsWith('imported:')) {
+        try {
+            if (!objectUrls.has(fontId)) {
+                const blob = await idb('get', fontId);
+                if (!blob) return '';
+                objectUrls.set(fontId, URL.createObjectURL(blob));
+            }
+            return `@font-face { font-family: "${family}"; src: url("${objectUrls.get(fontId)}"); font-display: swap; }`;
+        } catch {
+            return '';
+        }
+    }
+    return '';
+}
+
 export async function saveImportedFont(fontId, file) {
     await idb('put', fontId, file);
 }
 
 export async function deleteImportedFont(fontId) {
     loaded.delete(fontId);
+    if (objectUrls.has(fontId)) {
+        URL.revokeObjectURL(objectUrls.get(fontId));
+        objectUrls.delete(fontId);
+    }
     for (const face of faces.get(fontId) ?? []) document.fonts.delete(face);
     faces.delete(fontId);
     try { await idb('delete', fontId); } catch { /* ignore */ }

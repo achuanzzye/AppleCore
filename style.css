@@ -2499,3 +2499,5 @@ body.applecore-char-stage-on #rm_PinAndTabs {
 #applecore_settings .applecore_typo_vartoggle { flex: 1; margin: 0; }
 #applecore_settings .applecore_typo_vartoggle .menu_button { flex: 1; }
 #applecore_settings .applecore_typo_vartoggle .menu_button[aria-pressed="true"] { font-weight: 700; box-shadow: inset 0 0 0 1px currentColor; }
+#applecore_settings .applecore_typo_decorcolors { display: flex; align-items: center; gap: 8px; }
+#applecore_settings .applecore_typo_decorcolors span:nth-of-type(2) { margin-left: auto; }
