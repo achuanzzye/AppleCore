@@ -290,10 +290,13 @@ export function buildCss(scheme, familyOf) {
     add(`:where(${scope} p:has(+ p))${RANK}`, 'margin-block-end: 0 !important;');
     add(`:where(${scope} p + p)${RANK}`, `margin-block-start: ${para}em !important;`);
     if (spacing) add(`:where(${scope})${RANK}, :where(${scope} p)${RANK}`, `letter-spacing: ${spacing}em !important;`);
-    // 首行缩进（extraCss indent）：罩 p，豁免引用块/列表/代码内段落与状态类块
-    add(`:where(${scope} p)${RANK}:not(:where(blockquote *, li *, pre *))`,
+    // 首行缩进：照原配套脚本语义，只罩 .mes_text 的 p 与无类无 id 的直属 div，
+    // 豁免表照脚本（pre/code/blockquote/table/表单/summary/状态类块）且连内部段落一起豁免
+    add(`:where(#chat .mes_text p, #chat .mes_text > div:not([class]):not([id]))${RANK}`,
         `text-indent: ${indent}em !important;`);
-    add('#chat .mes_text [class*="ytg"], #chat .mes_text [class*="status"]', 'text-indent: 0 !important;');
+    const noIndent = 'pre, code, blockquote, table, button, input, textarea, summary, details, [class*="ytg"], [class*="status"]';
+    add(`:where(#chat .mes_text :is(${noIndent}), #chat .mes_text :is(${noIndent}) *)${RANK}`,
+        'text-indent: 0 !important;');
 
     // 正文色（inkRules body）：跳过嵌套引用/斜体/粗体，带 text-fill 压主题渐变字
     if (bodyColor) {
