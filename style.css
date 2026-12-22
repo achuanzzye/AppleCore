@@ -2474,9 +2474,9 @@ body.applecore-char-stage-on #rm_PinAndTabs {
 #applecore_settings .applecore_typo_range b { flex: 0 0 3.2em; text-align: right; font-weight: normal; }
 #applecore_settings .applecore_typo_color { flex: 1; display: flex; align-items: center; gap: 8px; }
 #applecore_settings .applecore_typo_color select { flex: 1; }
-#applecore_settings .applecore_typo_color input[type="color"] { width: 36px; height: 36px; flex: none; padding: 0; border: none; background: none; border-radius: 10px; overflow: hidden; appearance: none; -webkit-appearance: none; }
-#applecore_settings .applecore_typo_color input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
-#applecore_settings .applecore_typo_color input[type="color"]::-webkit-color-swatch { border: 1px solid rgba(128,128,128,.35); border-radius: 10px; }
+#applecore_settings .applecore_typo input[type="color"] { width: 28px !important; height: 28px !important; min-width: 28px !important; min-height: 28px !important; max-width: 28px !important; max-height: 28px !important; flex: none; padding: 0 !important; margin: 0 !important; border: none; background: none; border-radius: 8px; overflow: hidden; appearance: none; -webkit-appearance: none; }
+#applecore_settings .applecore_typo input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+#applecore_settings .applecore_typo input[type="color"]::-webkit-color-swatch { border: 1px solid rgba(128,128,128,.35); border-radius: 8px; }
 #applecore_settings .applecore_typo_btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 #applecore_settings .applecore_typo_btns .menu_button { min-height: 34px; padding: 4px 12px; }
 #applecore_settings .applecore_typo_check { min-height: 36px; align-items: center; }
@@ -2489,3 +2489,13 @@ body.applecore-char-stage-on #rm_PinAndTabs {
 #applecore_settings .applecore_typo_fold > summary::-webkit-details-marker { display: none; }
 #applecore_settings .applecore_typo_fold > summary::after { content: '›'; float: right; transition: transform .15s; }
 #applecore_settings .applecore_typo_fold[open] > summary::after { transform: rotate(90deg); }
+#applecore_settings .applecore_typo_decorcolors { gap: 8px; }
+#applecore_settings .applecore_typo_decorcolors > span { flex: none; }
+#applecore_settings .applecore_typo_decorcolors > span:first-child { flex: 0 0 5.5em; }
+#applecore_settings .applecore_typo_checkrow > span:first-child { flex: none; }
+#applecore_settings .applecore_typo_checkrow input[type="checkbox"] { margin: 0; }
+#applecore_settings .applecore_typo_btnrow { flex-wrap: nowrap; }
+#applecore_settings .applecore_typo_btnrow .menu_button { flex: 1; min-width: 0; padding: 4px 4px; white-space: nowrap; }
+#applecore_settings .applecore_typo_vartoggle { flex: 1; margin: 0; }
+#applecore_settings .applecore_typo_vartoggle .menu_button { flex: 1; }
+#applecore_settings .applecore_typo_vartoggle .menu_button[aria-pressed="true"] { font-weight: 700; box-shadow: inset 0 0 0 1px currentColor; }

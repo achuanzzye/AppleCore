@@ -1,4 +1,4 @@
-// 字体排版：全局字体 / 字库导入 / 排版 / 引用装饰 / 方案 / 日夜 / 跟随主题。
+// 字体排版：全局字体 / 字库导入 / 排版 / 引用装饰 / 方案（一套含日间+夜间）/ 日夜。
 // 默认关。设置存 extension_settings.AppleCore.typography，导入字体文件存 IndexedDB。
 // 实现见 src/typography/。首行缩进原来在配套脚本里，现归这里管（脚本里已删）。
 import { buildCss, normalizeSettings, quoteNeedsWrap, resolveScheme } from '../typography/core.js';
@@ -6,18 +6,10 @@ import { ensureFont, familyOf } from '../typography/fonts.js';
 import { createQuoteWrapper } from '../typography/quotes.js';
 import { mountTypographyUi } from '../typography/ui.js';
 
-function currentTheme() {
-    try {
-        return window.SillyTavern?.getContext?.()?.powerUserSettings?.theme ?? '';
-    } catch {
-        return '';
-    }
-}
-
 export default {
     id: 'typography',
     title: '字体排版',
-    desc: '聊天字体、排版与引用装饰，方案可保存、可跟随主题和日夜切换',
+    desc: '聊天字体、排版与引用装饰，方案一套含日间夜间配色，可跟随系统日夜切换',
     category: '字体',
     defaultEnabled: false,
     fields: [],
@@ -29,13 +21,9 @@ export default {
         document.head.append(style);
         const quotes = createQuoteWrapper();
         const media = window.matchMedia?.('(prefers-color-scheme: dark)');
-        let lastTheme = currentTheme();
         let ui = null;
 
-        const effectiveScheme = () => resolveScheme(settings, {
-            themeName: currentTheme(),
-            systemDark: !!media?.matches,
-        });
+        const effectiveScheme = () => resolveScheme(settings, { systemDark: !!media?.matches });
 
         const apply = () => {
             const scheme = effectiveScheme();
@@ -63,27 +51,16 @@ export default {
                 save: () => ctx.saveSettings(),
                 apply,
                 effectiveScheme,
-                currentTheme,
             });
         }
 
         const onMedia = () => { apply(); ui?.refresh(); };
         media?.addEventListener?.('change', onMedia);
-        // 主题切换没有可靠事件，2 秒低频对账（只读一个字符串）
-        const poll = setInterval(() => {
-            const theme = currentTheme();
-            if (theme !== lastTheme) {
-                lastTheme = theme;
-                apply();
-                ui?.refresh();
-            }
-        }, 2000);
 
         apply();
         ctx.saveSettings();
 
         return () => {
-            clearInterval(poll);
             media?.removeEventListener?.('change', onMedia);
             quotes.stop();
             style.remove();

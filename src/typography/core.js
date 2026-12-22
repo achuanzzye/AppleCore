@@ -1,7 +1,8 @@
 // 字体排版：纯逻辑层（方案默认值 / 方案解析 / CSS 生成 / 内置字体表）。
 // 不碰 DOM，node 可直接测（tools/typography-test/test.mjs）。
 // 功能取舍照用户 2026-12-20 定稿：不要字号、不要收藏、不要文字渐变、
-// 引用装饰只管引号文字（不管 markdown > 引用块）、方案跟随主题不跟随角色。
+// 引用装饰只管引号文字（不管 markdown > 引用块）。
+// 方案是一套含日间+夜间两个 variant（2026-12-22 用户定稿），不是分开保存。
 
 export const DECORATIONS = [
     { id: 'none', label: '无' },
@@ -12,7 +13,7 @@ export const DECORATIONS = [
     { id: 'watercolor', label: '水彩笔刷' },
     { id: 'inkfade', label: '渐淡墨带' },
     { id: 'highlighter', label: '半高荧光笔' },
-    { id: 'doublefade', label: '两段渐隐线' },
+    { id: 'doublefade', label: '两端渐隐线' },
 ];
 
 // 内置字体走本仓库 fonts/ 的 woff2（jsDelivr CDN，CORS 友好）。
@@ -36,16 +37,17 @@ export function newId(prefix) {
     return `${prefix}-${Date.now().toString(36)}-${seq.toString(36)}`;
 }
 
-export function defaultScheme(name = '默认方案') {
+/** 一套方案里的单个 variant（日间或夜间）的全部字段。 */
+export function defaultVariant() {
     return {
-        id: newId('scheme'),
-        name,
         fontId: '',            // '' = 跟随主题字体；builtin:* / imported:*
         quoteFontId: '',       // '' = 与正文相同
-        lineHeight: 1.7,
-        paraSpacing: 0.6,      // em
+        regexFontFirst: false, // 开：正则自带字体（内联 font-family）不被全局字体盖掉
+        lineHeight: 1.6,
+        paraSpacing: 0.7,      // em
         indent: 2,             // em，首行缩进（原配套脚本的 2em 归这里管）
-        letterSpacing: 0,      // em
+        letterSpacing: 0.04,      // em
+        textAlign: 'justify',  // 对齐方式 justify 两端对齐 / left 左对齐
         colorMode: 'theme',    // theme | custom
         color: '#8a6d3b',
         quoteColorMode: 'theme',
@@ -63,47 +65,94 @@ export function defaultScheme(name = '默认方案') {
     };
 }
 
+/** 一套方案 = 日间 variant + 夜间 variant，一起保存（2026-12-22 用户定稿）。 */
+export function defaultScheme(name = '默认方案') {
+    return { id: newId('scheme'), name, day: defaultVariant(), night: defaultVariant() };
+}
+
 export function defaultSettings() {
-    const day = defaultScheme('日间方案');
-    const night = defaultScheme('夜间方案');
+    const scheme = defaultScheme();
     return {
-        schemes: [day, night],
-        currentSchemeId: day.id,
-        daySchemeId: day.id,
-        nightSchemeId: night.id,
+        schemes: [scheme],
+        currentSchemeId: scheme.id,
         dayNightMode: 'system', // system | day | night
-        followTheme: true,
-        themeBindings: {},      // 主题名 -> schemeId
         importedFonts: [],      // [{id, name}] 元数据；文件本体在 IndexedDB
     };
 }
 
-/** 补齐缺失字段（旧数据/导入备份都过一遍），不删未知字段。 */
+function normalizeVariant(raw) {
+    const v = { ...defaultVariant(), ...(raw && typeof raw === 'object' ? raw : {}) };
+    delete v.id; delete v.name; delete v.day; delete v.night;
+    v.regexFontFirst = v.regexFontFirst === true;
+    v.decorThickness = clampNum(v.decorThickness, 0.5, 4, 1);
+    v.decorAlpha = clampNum(v.decorAlpha, 0, 100, 32);
+    v.decorTint = clampNum(v.decorTint, 0, 100, 0);
+    v.decorGap = clampNum(v.decorGap, 0, 8, 0);
+    v.decorPadY = clampNum(v.decorPadY, 0, 10, 0);
+    v.decorPadX = clampNum(v.decorPadX, 0, 12, 0);
+    if (!/^#[0-9a-fA-F]{6}$/.test(String(v.decorLine ?? ''))) v.decorLine = '#748c80';
+    if (!/^#[0-9a-fA-F]{6}$/.test(String(v.decorFill ?? ''))) v.decorFill = '#849e90';
+    return v;
+}
+
+const isSet = (sc) => sc && typeof sc === 'object'
+    && ((sc.day && typeof sc.day === 'object') || (sc.night && typeof sc.night === 'object'));
+
+/**
+ * 补齐缺失字段（旧数据/导入备份都过一遍）。
+ * 旧形状迁移：旧方案是扁平 variant，日间/夜间各存一个（daySchemeId/nightSchemeId）。
+ * 两者不同且都存在 -> 合并成一套（day=旧日间、night=旧夜间），current 指向合并套；
+ * 其余旧方案各自成套（day=night=自身）；只有一个方案时 day=night=它。
+ */
 export function normalizeSettings(raw) {
     const base = defaultSettings();
     if (!raw || typeof raw !== 'object') return base;
     const s = { ...base, ...raw };
+    delete s.daySchemeId; delete s.nightSchemeId;
+    delete s.followTheme; delete s.themeBindings;
     if (!Array.isArray(s.schemes) || !s.schemes.length) s.schemes = base.schemes;
-    s.schemes = s.schemes.map((sc) => {
-        const m = { ...defaultScheme(sc?.name || '方案'), ...sc, id: sc?.id || newId('scheme') };
-        m.decorThickness = clampNum(m.decorThickness, 0.5, 4, 1);
-        m.decorAlpha = clampNum(m.decorAlpha, 0, 100, 32);
-        m.decorTint = clampNum(m.decorTint, 0, 100, 0);
-        m.decorGap = clampNum(m.decorGap, 0, 8, 0);
-        m.decorPadY = clampNum(m.decorPadY, 0, 10, 0);
-        m.decorPadX = clampNum(m.decorPadX, 0, 12, 0);
-        if (!/^#[0-9a-fA-F]{6}$/.test(String(m.decorLine ?? ''))) m.decorLine = '#748c80';
-        if (!/^#[0-9a-fA-F]{6}$/.test(String(m.decorFill ?? ''))) m.decorFill = '#849e90';
-        return m;
-    });
+
+    if (s.schemes.every(isSet)) {
+        s.schemes = s.schemes.map((sc) => ({
+            ...sc,
+            id: sc.id || newId('scheme'),
+            name: sc.name || '方案',
+            day: normalizeVariant(sc.day ?? sc.night),
+            night: normalizeVariant(sc.night ?? sc.day),
+        }));
+    } else {
+        // 旧扁平形状（或新旧混杂：已是套的先摊回日间 variant 参与合并判断不成立，
+        // 混杂只会来自手改数据，套的直接保留、扁平的按旧逻辑处理）
+        const sets = s.schemes.filter(isSet).map((sc) => ({
+            ...sc, id: sc.id || newId('scheme'), name: sc.name || '方案',
+            day: normalizeVariant(sc.day ?? sc.night), night: normalizeVariant(sc.night ?? sc.day),
+        }));
+        const flat = s.schemes.filter((sc) => !isSet(sc)).map((sc) => ({
+            id: sc?.id || newId('scheme'), name: sc?.name || '方案', variant: normalizeVariant(sc),
+        }));
+        const dayOld = flat.find((f) => f.id === raw.daySchemeId);
+        const nightOld = flat.find((f) => f.id === raw.nightSchemeId);
+        const migrated = [];
+        if (dayOld && nightOld && dayOld.id !== nightOld.id) {
+            const name = (dayOld.name === '日间方案' && nightOld.name === '夜间方案')
+                ? '默认方案' : dayOld.name;
+            migrated.push({ id: dayOld.id, name, day: dayOld.variant, night: nightOld.variant });
+            for (const f of flat) {
+                if (f.id === dayOld.id || f.id === nightOld.id) continue;
+                migrated.push({ id: f.id, name: f.name, day: f.variant, night: { ...f.variant } });
+            }
+            s.currentSchemeId = dayOld.id;
+        } else {
+            for (const f of flat) {
+                migrated.push({ id: f.id, name: f.name, day: f.variant, night: { ...f.variant } });
+            }
+        }
+        s.schemes = [...migrated, ...sets];
+        if (!s.schemes.length) s.schemes = base.schemes;
+    }
     const ids = new Set(s.schemes.map((sc) => sc.id));
     if (!ids.has(s.currentSchemeId)) s.currentSchemeId = s.schemes[0].id;
-    if (!ids.has(s.daySchemeId)) s.daySchemeId = s.schemes[0].id;
-    if (!ids.has(s.nightSchemeId)) s.nightSchemeId = s.schemes[s.schemes.length - 1].id;
     if (!['system', 'day', 'night'].includes(s.dayNightMode)) s.dayNightMode = 'system';
-    s.followTheme = s.followTheme !== false;
-    if (!s.themeBindings || typeof s.themeBindings !== 'object') s.themeBindings = {};
-    for (const [theme, id] of Object.entries(s.themeBindings)) if (!ids.has(id)) delete s.themeBindings[theme];
     if (!Array.isArray(s.importedFonts)) s.importedFonts = [];
     return s;
 }
@@ -113,15 +162,15 @@ export function schemeById(settings, id) {
 }
 
 /**
- * 当前生效方案。优先级：主题绑定（followTheme 开且当前主题有绑定）
- * > 日夜（手动日/夜，或跟随系统深浅）> 当前方案。
+ * 当前生效 variant：当前套里按日夜模式取 day/night。
+ * 返回 variant 字段 + 套的 id/name + variant:'day'|'night'，供 CSS/预览/面板直接用。
  */
-export function resolveScheme(settings, { themeName = '', systemDark = false } = {}) {
-    const mode = settings.dayNightMode;
-    if (mode === 'day') return schemeById(settings, settings.daySchemeId);
-    if (mode === 'night') return schemeById(settings, settings.nightSchemeId);
-    if (mode === 'system') return schemeById(settings, systemDark ? settings.nightSchemeId : settings.daySchemeId);
-    return schemeById(settings, settings.currentSchemeId);
+export function resolveScheme(settings, { systemDark = false } = {}) {
+    const set = schemeById(settings, settings.currentSchemeId);
+    const which = settings.dayNightMode === 'day' ? 'day'
+        : settings.dayNightMode === 'night' ? 'night'
+        : (systemDark ? 'night' : 'day');
+    return { ...set[which], id: set.id, name: set.name, variant: which };
 }
 
 /** 引用是否需要单独包裹样式（装饰/引用字体/引用色任一与正文不同）。 */
@@ -271,6 +320,10 @@ export function buildCss(scheme, familyOf) {
     const rules = [];
     const add = (selector, body) => { if (body) rules.push(`${selector} { ${body} }`); };
 
+    // 正则字体优先：带内联 font-family 的元素（正则 HTML 块自带字体）及其后代
+    // 不被全局/聊天字体盖掉。只能识别内联样式，<style> 类规则识别不了。
+    const ownFont = scheme.regexFontFirst
+        ? ':not([style*="font-family" i]):not([style*="font-family" i] *)' : '';
     if (font) {
         // 走 CSS 变量的主题（ST 本体 --mainFontFamily 等）跟着换
         const vars = ['--mainFontFamily', '--font-main', '--font-code', '--font-number', '--font-label']
@@ -278,10 +331,10 @@ export function buildCss(scheme, familyOf) {
         add(':root', vars);
         // 全局：:root 所有后代（图标除外）。低特异性子元素规则也会盖掉继承字体，
         // 所以必须逐元素设，不能只设容器——这正是 PuppyType 的做法。
-        add(`:root ${RANK}${TEXT}`, `font-family: ${stack} !important;`);
+        add(`:root ${RANK}${TEXT}${ownFont}`, `font-family: ${stack} !important;`);
         // 聊天正文/思维链再罩一层：容器 + 后代（主题皮肤常把字体写在行/p/span 上）
         const body = `#chat .mes ${MESSAGE_BOX}`;
-        add(`${body}${RANK}${TEXT}, ${body} ${RANK}${TEXT}`, `font-family: ${stack} !important;`);
+        add(`${body}${RANK}${TEXT}${ownFont}, ${body} ${RANK}${TEXT}${ownFont}`, `font-family: ${stack} !important;`);
     }
 
     // 排版（readingRules）：行高罩容器与 p；段距用 p+p 相邻边距；字距罩容器与 p
@@ -297,6 +350,10 @@ export function buildCss(scheme, familyOf) {
     const noIndent = 'pre, code, blockquote, table, button, input, textarea, summary, details, [class*="ytg"], [class*="status"]';
     add(`:where(#chat .mes_text :is(${noIndent}), #chat .mes_text :is(${noIndent}) *)${RANK}`,
         'text-indent: 0 !important;');
+    // 对齐方式：正文段落两端对齐/左对齐，豁免同缩进表
+    const align = scheme.textAlign === 'left' ? 'left' : 'justify';
+    add(`:where(#chat .mes_text p)${RANK}`, `text-align: ${align} !important;`);
+    add(`:where(#chat .mes_text :is(${noIndent}) p)${RANK}`, 'text-align: inherit !important;');
 
     // 正文色（inkRules body）：跳过嵌套引用/斜体/粗体，带 text-fill 压主题渐变字
     if (bodyColor) {
@@ -310,7 +367,7 @@ export function buildCss(scheme, familyOf) {
     // blockquote 不在内（用户定稿：装饰不管 markdown 引用块）
     const quoteSel = `:where(${MESSAGE_BOX} :is(q, .applecore-quote))${RANK}`;
     if (quoteStack) {
-        add(`${quoteSel}${TEXT}, ${quoteSel} ${TEXT}`, `font-family: ${quoteStack} !important;`);
+        add(`${quoteSel}${TEXT}${ownFont}, ${quoteSel} ${TEXT}${ownFont}`, `font-family: ${quoteStack} !important;`);
     }
     add(`${quoteSel}${TEXT}, ${quoteSel} ${TEXT}`,
         `color: ${quoteColor} !important; -webkit-text-fill-color: currentColor !important; --ac-quote-ink: ${quoteColor};`);
@@ -330,7 +387,7 @@ export function exportBackup(settings) {
     return {
         app: 'AppleCore',
         kind: 'typography-backup',
-        version: 1,
+        version: 2, // v2: 方案是一套含 day/night variant；v1 旧备份导入时自动迁移
         exportedAt: new Date().toISOString(),
         typography: JSON.parse(JSON.stringify(settings)),
     };
