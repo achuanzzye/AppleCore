@@ -2463,7 +2463,7 @@ body.applecore-char-stage-on #rm_PinAndTabs {
 #applecore_settings .applecore_typo_row {
     display: flex; align-items: center; gap: 8px; min-height: 36px; margin: 2px 0;
 }
-#applecore_settings .applecore_typo_row > span:first-child { flex: 0 0 5.5em; }
+#applecore_settings .applecore_typo_row > span:first-child { flex: 0 0 6.5em; white-space: nowrap; }
 #applecore_settings .applecore_typo_row select { flex: 1; min-height: 32px; }
 #applecore_settings .applecore_typo_color { flex: 1; display: flex; align-items: center; gap: 8px; }
 #applecore_settings .applecore_typo_color select { flex: 1; }

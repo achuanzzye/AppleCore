@@ -25,7 +25,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
     const row = (label, control) => `<label class="applecore_typo_row"><span>${label}</span>${control}</label>`;
     const num = (key, min, max, step, unit) => {
         const v = editVar()[key];
-        return `<span class="applecore_typo_num"><input type="number" class="text_pole" data-key="${key}" min="${min}" max="${max}" step="${step}" value="${v}" inputmode="decimal"><b>${unit}</b></span>`;
+        return `<span class="applecore_typo_num"><input type="number" class="text_pole" data-key="${key}" min="${min}" max="${max}" step="any" value="${v}" inputmode="decimal"><b>${unit}</b></span>`;
     };
 
     container.addEventListener('toggle', (e) => {
