@@ -425,7 +425,7 @@ export function buildCss(scheme, familyOf) {
 
     // 引用（quoteRules + decorate）：q 与 .applecore-quote，字体/颜色/装饰
     // blockquote 不在内（用户定稿：装饰不管 markdown 引用块）
-    const quoteSel = `:where(${MESSAGE_BOX} :is(q, .applecore-quote))${RANK}`;
+    const quoteSel = `#chat .mes :where(${MESSAGE_BOX} :is(q, .applecore-quote))${RANK}`;
     if (quoteStack) {
         add(`${quoteSel}${TEXT}${ownFont}, ${quoteSel} ${TEXT}${ownFont}`, `font-family: ${quoteStack} !important;`);
     }
