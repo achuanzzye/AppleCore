@@ -303,17 +303,7 @@
     align-items: center !important;
     gap: 2px !important;
 }
-#completion_prompt_manager_list.applecore-groups-on .prompt_manager_prompt_controls > * {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    width: 34px !important;
-    min-width: 34px !important;
-    flex: none !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    box-sizing: border-box !important;
-}
+#completion_prompt_manager_list.applecore-groups-on .prompt_manager_prompt_controls > *,
 #completion_prompt_manager_list.applecore-groups-on .prompt-manager-detach-action,
 #completion_prompt_manager_list.applecore-groups-on .prompt-manager-edit-action,
 #completion_prompt_manager_list.applecore-groups-on .prompt-manager-toggle-action {
@@ -2463,7 +2453,7 @@ body.applecore-char-stage-on #rm_PinAndTabs {
 #applecore_settings .applecore_typo_row {
     display: flex; align-items: center; gap: 8px; min-height: 36px; margin: 2px 0;
 }
-#applecore_settings .applecore_typo_row > span:first-child { flex: 0 0 5.5em; }
+#applecore_settings .applecore_typo_row > span:first-child { flex: 0 0 6.5em; white-space: nowrap; }
 #applecore_settings .applecore_typo_row select { flex: 1; min-height: 32px; }
 #applecore_settings .applecore_typo_color { flex: 1; display: flex; align-items: center; gap: 8px; }
 #applecore_settings .applecore_typo_color select { flex: 1; }
@@ -2472,7 +2462,6 @@ body.applecore-char-stage-on #rm_PinAndTabs {
 #applecore_settings .applecore_typo input[type="color"]::-webkit-color-swatch { border: 1px solid rgba(128,128,128,.35); border-radius: 8px; }
 #applecore_settings .applecore_typo_btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 #applecore_settings .applecore_typo_btns .menu_button { min-height: 34px; padding: 4px 12px; }
-#applecore_settings .applecore_typo_check { min-height: 36px; align-items: center; }
 #applecore_settings .applecore_typo_fontrow {
     display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px;
 }

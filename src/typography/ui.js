@@ -23,9 +23,9 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
     ].join('');
 
     const row = (label, control) => `<label class="applecore_typo_row"><span>${label}</span>${control}</label>`;
-    const num = (key, min, max, step, unit) => {
+    const num = (key, min, max, unit) => {
         const v = editVar()[key];
-        return `<span class="applecore_typo_num"><input type="number" class="text_pole" data-key="${key}" min="${min}" max="${max}" step="${step}" value="${v}" inputmode="decimal"><b>${unit}</b></span>`;
+        return `<span class="applecore_typo_num"><input type="number" class="text_pole" data-key="${key}" min="${min}" max="${max}" step="any" value="${v}" inputmode="decimal"><b>${unit}</b></span>`;
     };
 
     container.addEventListener('toggle', (e) => {
@@ -34,7 +34,6 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
     }, true);
 
     function render() {
-        const set = editScheme();
         const sc = editVar();
         const eff = effectiveScheme();
         container.innerHTML = `
@@ -56,10 +55,10 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
             ${row('引用字体', `<select class="text_pole" data-key="quoteFontId">${fontOptions(sc.quoteFontId, '与正文相同')}</select>`)}
             <label class="applecore_typo_row applecore_typo_checkrow"><span>正则字体优先</span><input type="checkbox" data-key="regexFontFirst"${sc.regexFontFirst ? ' checked' : ''}></label>
             ${fold('layout', '排版', `
-            ${row('行高', num('lineHeight', 1.2, 2.4, 0.05, ''))}
-            ${row('段距', num('paraSpacing', 0, 1.6, 0.1, 'em'))}
-            ${row('首行缩进', num('indent', 0, 3, 0.5, 'em'))}
-            ${row('字距', num('letterSpacing', 0, 0.2, 0.01, 'em'))}
+            ${row('行高', num('lineHeight', 1.2, 2.4, ''))}
+            ${row('段距', num('paraSpacing', 0, 1.6, 'em'))}
+            ${row('首行缩进', num('indent', 0, 3, 'em'))}
+            ${row('字距', num('letterSpacing', 0, 0.2, 'em'))}
             `)}
             ${fold('color', '配色与日夜', `
             <div class="applecore_typo_row"><span>编辑</span><span class="applecore_typo_btns applecore_typo_vartoggle">
@@ -78,13 +77,13 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
             ${row('引用装饰', `<select class="text_pole" data-key="decoration">${DECORATIONS.map((d) => `<option value="${d.id}"${sc.decoration === d.id ? ' selected' : ''}>${d.label}</option>`).join('')}</select>`)}
             ${sc.decoration !== 'none' ? `
             <div class="applecore_typo_row applecore_typo_decorcolors"><span>装饰颜色</span><input type="color" data-key="decorLine" value="${esc(sc.decorLine)}" style="background-color:${esc(sc.decorLine)}"><span>引用底色</span><input type="color" data-key="decorFill" value="${esc(sc.decorFill)}" style="background-color:${esc(sc.decorFill)}"></div>
-            ${row('装饰粗细', num('decorThickness', 0.5, 4, 0.25, 'px'))}
+            ${sc.decoration === 'tape' ? '' : row('装饰粗细', num('decorThickness', 0.5, 4, 'px'))}
             ${decorSpacingMode(sc.decoration) === 'frame' ? `
-            ${row('上下留白', num('decorPadY', 0, 10, 0.5, 'px'))}
-            ${row('左右留白', num('decorPadX', 0, 12, 0.5, 'px'))}` : `
-            ${row(decorSpacingMode(sc.decoration) === 'wash' ? '底纹下移' : '线条距文字', num('decorGap', 0, 8, 0.5, 'px'))}`}
-            ${row('装饰不透明度', num('decorAlpha', 0, 100, 1, '%'))}
-            ${row('底色不透明度', num('decorTint', 0, 100, 1, '%'))}` : ''}
+            ${row('上下留白', num('decorPadY', 0, 10, 'px'))}
+            ${row('左右留白', num('decorPadX', 0, 12, 'px'))}` : `
+            ${row(decorSpacingMode(sc.decoration) === 'wash' ? '底纹下移' : '线条距文字', num('decorGap', 0, 8, 'px'))}`}
+            ${row('装饰不透明度', num('decorAlpha', 0, 100, '%'))}
+            ${row('底色不透明度', num('decorTint', 0, 100, '%'))}` : ''}
             ${row('日夜模式', `<select class="text_pole" data-act="daynight">
                 <option value="system"${settings.dayNightMode === 'system' ? ' selected' : ''}>跟随系统</option>
                 <option value="day"${settings.dayNightMode === 'day' ? ' selected' : ''}>日间</option>
@@ -193,10 +192,14 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
             save(); apply(); render();
             window.toastr?.success?.('字体排版备份已导入');
         }
-        el.value = '';
+        if (el.dataset?.file) el.value = '';
     });
 
     container.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && e.target.type === 'number') {
+            e.preventDefault();
+            e.target.blur();
+        }
         if (e.key === 'Enter' && e.target.matches?.('[data-url-font]')) {
             e.preventDefault();
             container.querySelector('[data-act="add-url-font"]')?.click();

@@ -32,7 +32,6 @@ export function openFloorEditor(container, { index, onExit }) {
     let backArmTimer = 0;
 
     container.innerHTML = '';
-    container.classList.add('applecore-floor-editing');
 
     const head = el('div', 'acf-edit-head');
     const backBtn = el('button', 'acf-btn acf-back', '‹ 返回');
@@ -96,7 +95,6 @@ export function openFloorEditor(container, { index, onExit }) {
         clearTimeout(backArmTimer);
         handle?.destroy();
         handle = null;
-        container.classList.remove('applecore-floor-editing');
         container.innerHTML = '';
     };
 }

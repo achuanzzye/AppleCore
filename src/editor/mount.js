@@ -104,6 +104,13 @@ export async function mountEditor(source, { language = null, format = null, sync
     wrapper.style.overflow = 'hidden';
 
     let inputTimer = 0;
+    // 待派发标记：onChange 已把 value 静默同步进 textarea，所以「值变没变」
+    // 不能用来判断要不要派发事件——失焦 flush 时值早就同步完了，按值差门控
+    // 会把 input/change 全吞掉（快速回复失焦销毁时连防抖中的 input 一起丢）。
+    // 改按「自上次派发以来编辑过没有」记账，input 与 change 分开记：
+    // 防抖 input 派发过不代表 change 也派发过（常驻框失焦补 change 是原生行为）。
+    let inputPending = false;
+    let changePending = false;
     const editor = createCodeMirrorView(wrapper, {
         isolated: isolatesEditor(),
         doc: source.value,
@@ -122,9 +129,15 @@ export async function mountEditor(source, { language = null, format = null, sync
             // 每次编辑先静默同步 value（任何时刻读 textarea 都是新值），
             // 需要事件的挂载点再防抖派发 input，模拟真人打字。
             if (source.value !== editor.getValue()) source.value = editor.getValue();
+            inputPending = true;
+            changePending = true;
             if (sync === 'input') {
                 clearTimeout(inputTimer);
-                inputTimer = setTimeout(() => source.dispatchEvent(new Event('input', { bubbles: true })), inputDelay);
+                inputTimer = setTimeout(() => {
+                    inputTimer = 0;
+                    inputPending = false;
+                    source.dispatchEvent(new Event('input', { bubbles: true }));
+                }, inputDelay);
             }
             onChange?.();
         },
@@ -138,19 +151,41 @@ export async function mountEditor(source, { language = null, format = null, sync
         requestMeasure: () => editor.requestMeasure(),
         /** 编辑器当前是否持有焦点（焦点在工具条/查找面板也算） */
         hasFocus: () => wrapper.contains(document.activeElement) || wrapper.shadowRoot?.activeElement != null,
-        /** 把编辑器内容写回 textarea；input/change 按需派发，模拟原生框的行为 */
+        /** 把编辑器内容写回 textarea；input/change 按待派发标记派发（见上），
+         *  模拟原生框的行为。返回这次有没有真写回/派发。 */
         flush({ input = false, change = false } = {}) {
             const value = editor.getValue();
             const changed = source.value !== value;
             if (changed) source.value = value;
-            if (changed && input) source.dispatchEvent(new Event('input', { bubbles: true }));
-            if (changed && change) source.dispatchEvent(new Event('change', { bubbles: true }));
-            return changed;
+            let dispatched = false;
+            // 失焦补 change 时若还有防抖中的 input 没派发，先补 input 再 change：
+            // 顺序与原生框一致（input 在前、失焦 change 在后），也免得防抖计时器
+            // 在 change 之后才补发一个迟到的 input。sync 静默的挂载点不补 input。
+            if ((input || (change && sync === 'input')) && (inputPending || changed)) {
+                clearTimeout(inputTimer);
+                inputTimer = 0;
+                inputPending = false;
+                source.dispatchEvent(new Event('input', { bubbles: true }));
+                dispatched = true;
+            }
+            if (change && (changePending || changed)) {
+                changePending = false;
+                source.dispatchEvent(new Event('change', { bubbles: true }));
+                dispatched = true;
+            }
+            return changed || dispatched;
         },
         /** 酒馆从外部改了 textarea 的值（切角色/切预设等）时，把编辑器重置过去 */
         syncFromSource() {
-            if (editor.getValue() !== source.value) editor.reset(source.value, source.disabled || source.readOnly);
-            else editor.setReadOnly(source.disabled || source.readOnly);
+            if (editor.getValue() !== source.value) {
+                // 外部换值：之前的待派发作废——再派发 input 等于把外部的新值
+                // 当成用户编辑报上去（弹窗复用切下一条时尤其不能）。
+                clearTimeout(inputTimer);
+                inputTimer = 0;
+                inputPending = false;
+                changePending = false;
+                editor.reset(source.value, source.disabled || source.readOnly);
+            } else editor.setReadOnly(source.disabled || source.readOnly);
         },
         destroy() {
             mounted.delete(source);

@@ -45,12 +45,11 @@ function playFile(src, volume) {
 }
 
 /**
- * @param {'tritone'|'bubble'|'custom'|'none'} kind
+ * @param {'bubble'|'custom'|'none'} kind
  * @param {{ url?: string, volume?: number }} opts
  */
 export function playSound(kind, { url = '', volume = 1 } = {}) {
     if (kind === 'none') return;
-    if (kind === 'tritone') { playTriTone(volume); return; }
     if (kind === 'bubble') { playFile(BUBBLE_MP3, volume); return; }
     if (kind === 'sound01') { playFile(SOUND01_MP3, volume); return; }
     if (kind === 'alert1') { playFile(ALERT1_MP3, volume); return; }

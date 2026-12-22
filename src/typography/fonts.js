@@ -98,7 +98,7 @@ export function ensureFont(fontId) {
                     const family = await register(fontId, builtin.family, `url("${url}") format("woff2")`, url);
                     loaded.set(fontId, family);
                     return family;
-                } catch { /* 换下一个地址（main 没有就 dev） */ }
+                } catch { /* 换下一个地址（dev 没有就 main） */ }
             }
             return '';
         }
@@ -137,7 +137,7 @@ const objectUrls = new Map(); // imported fontId -> blob URL（父文档创建�
 
 /**
  * 生成 @font-face CSS 文本，供注入 iframe（父文档 FontFace 不跨 iframe）。
- * 内置字体 main/dev 两个 src 都写，浏览器自己选能加载的；
+ * 内置字体 dev/main 两个 src 都写，浏览器自己选能加载的；
  * 导入字体读 IndexedDB blob 转 object URL（缓存复用）。
  */
 export async function fontFaceCss(fontId) {

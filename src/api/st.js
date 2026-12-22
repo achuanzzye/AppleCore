@@ -9,35 +9,35 @@ export { getCtx };
 
 export const SOURCES = {
     custom: {
-        id: 'custom', label: '兼容 OpenAI（中转站 / 通用）', shortLabel: '通用接口',
+        label: '兼容 OpenAI（中转站 / 通用）', shortLabel: '通用接口',
         hint: '各类 API 连接 / 中转 / 兼容 OpenAI 接口',
         modelField: 'custom_model', modelSelectSelector: '#model_custom_select', modelInputSelector: '#custom_model_id',
         urlMode: 'custom_url', urlSelector: '#custom_api_url_text', urlLabel: '接口地址', urlPlaceholder: 'https://接口或连接地址/v1',
         secretKey: 'api_key_custom',
     },
     claude: {
-        id: 'claude', label: 'Claude 直连 / 反代', shortLabel: 'Claude',
+        label: 'Claude 直连 / 反代', shortLabel: 'Claude',
         hint: 'Anthropic 官方密钥或 Claude 原生格式反代（OpenAI 兼容反代请选「通用接口」）',
         modelField: 'claude_model', modelSelectSelector: '#model_claude_select',
         urlMode: 'reverse_proxy', urlSelector: '#openai_reverse_proxy', urlLabel: '反代地址（官方直连留空）', urlPlaceholder: 'https://…',
         secretKey: 'api_key_claude',
     },
     openrouter: {
-        id: 'openrouter', label: 'OpenRouter', shortLabel: 'OpenRouter',
+        label: 'OpenRouter', shortLabel: 'OpenRouter',
         hint: 'OpenRouter 官方聚合平台',
         modelField: 'openrouter_model', modelSelectSelector: '#model_openrouter_select',
         urlMode: 'none',
         secretKey: 'api_key_openrouter',
     },
     makersuite: {
-        id: 'makersuite', label: 'Google AI Studio', shortLabel: 'AI Studio',
+        label: 'Google AI Studio', shortLabel: 'AI Studio',
         hint: 'Gemini 官方 AI Studio 密钥直连或原生格式反代',
         modelField: 'google_model', modelSelectSelector: '#model_google_select',
         urlMode: 'reverse_proxy', urlSelector: '#openai_reverse_proxy', urlLabel: '反代地址（官方直连留空）', urlPlaceholder: 'https://…',
         secretKey: 'api_key_makersuite',
     },
     vertexai: {
-        id: 'vertexai', label: 'Google Vertex AI', shortLabel: 'Vertex AI',
+        label: 'Google Vertex AI', shortLabel: 'Vertex AI',
         hint: 'Express API Key 模式；区域与项目在配置里填',
         modelField: 'vertexai_model', modelSelectSelector: '#model_vertexai_select',
         urlMode: 'reverse_proxy', urlSelector: '#openai_reverse_proxy', urlLabel: '反代地址（官方直连留空）', urlPlaceholder: 'https://…',
@@ -80,7 +80,6 @@ export function normalizeStation(raw, index = 0) {
         source,
         url: typeof src.url === 'string' ? src.url.trim() : '',
         secretId: typeof src.secretId === 'string' ? src.secretId : '',
-        secretLabel: typeof src.secretLabel === 'string' ? src.secretLabel : '',
         model: typeof src.model === 'string' ? src.model.trim() : '',
         favoriteModels: Array.isArray(src.favoriteModels) ? [...new Set(src.favoriteModels.filter(m => typeof m === 'string' && m.trim()).map(m => m.trim()))].slice(0, 30) : [],
         postProcessing: typeof src.postProcessing === 'string' ? src.postProcessing : '',
@@ -301,7 +300,6 @@ function stationFromCurrent(oai, secretsMap) {
         source,
         url,
         secretId: active?.id || '',
-        secretLabel: active?.label || '',
         model: oai[meta.modelField] || '',
         favoriteModels: oai[meta.modelField] ? [oai[meta.modelField]] : [],
         postProcessing: oai.custom_prompt_post_processing || '',
@@ -312,7 +310,7 @@ function stationFromCurrent(oai, secretsMap) {
     });
 }
 
-function stationsFromConnectionManager(ctx, secretsMap) {
+function stationsFromConnectionManager(ctx) {
     const profiles = ctx?.extensionSettings?.connectionManager?.profiles;
     if (!Array.isArray(profiles)) return [];
     const oai = ctx?.chatCompletionSettings;
@@ -330,20 +328,12 @@ function stationsFromConnectionManager(ctx, secretsMap) {
             if (hit?.url) url = String(hit.url).trim();
         }
         const secretId = typeof p['secret-id'] === 'string' ? p['secret-id'] : '';
-        let secretLabel = '';
-        if (secretId) {
-            for (const keyType of Object.keys(secretsMap || {})) {
-                const hit = secretMeta(secretsMap, keyType, secretId);
-                if (hit) { secretLabel = hit.label || ''; break; }
-            }
-        }
         out.push(normalizeStation({
             id: `cm_${String(p.id || i + 1).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48)}`,
             name: typeof p.name === 'string' && p.name.trim() ? p.name : `导入配置 ${i + 1}`,
             source,
             url,
             secretId,
-            secretLabel,
             model: typeof p.model === 'string' ? p.model : '',
             favoriteModels: p.model ? [p.model] : [],
             postProcessing: typeof p['prompt-post-processing'] === 'string' ? p['prompt-post-processing'] : '',
@@ -361,7 +351,7 @@ export async function adoptInitialStations(store) {
     const stations = [];
     if (oai) stations.push(stationFromCurrent(oai, secretsMap));
     const seen = new Set(stations.map(s => `${s.source}|${s.url.replace(/\/+$/, '').toLowerCase()}|${s.secretId}`));
-    for (const st of stationsFromConnectionManager(ctx, secretsMap)) {
+    for (const st of stationsFromConnectionManager(ctx)) {
         const fp = `${st.source}|${st.url.replace(/\/+$/, '').toLowerCase()}|${st.secretId}`;
         if (seen.has(fp)) continue;
         seen.add(fp);

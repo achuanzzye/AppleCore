@@ -181,7 +181,7 @@ export function initRegexLists({ adapters }) {
 
     // ---------- 分组名行内编辑（不用任何弹窗，理由同预设分组） ----------
 
-    function startInlineEdit(scope, headerEl, { isNew = false } = {}) {
+    function startInlineEdit(scope, headerEl) {
         const group = scope.state.groupById(headerEl?.dataset.groupId);
         const nameEl = headerEl?.querySelector('.applecore-group-name');
         if (!group || !nameEl || nameEl.querySelector('input')) return;
@@ -383,10 +383,8 @@ export function initRegexLists({ adapters }) {
                 const gid = scope.state.groupOf(id);
                 const group = gid ? scope.state.groupById(gid) : null;
                 row.classList.add('applecore-decorated');
-                row.classList.toggle('applecore-group-member', !!group);
                 row.classList.toggle('applecore-member-collapsed', !!group?.collapsed);
                 row.classList.toggle('applecore-member-group-off', !!group && !group.enabled);
-                if (group) row.dataset.groupId = gid; else delete row.dataset.groupId;
                 // 行内开关 UI 与数据对齐（遮罩改了 disabled 时，ST 不会自己重画这一行）
                 const script = byId.get(id);
                 const checkbox = row.querySelector('.disable_regex');
@@ -506,7 +504,7 @@ export function initRegexLists({ adapters }) {
             const group = scope.state.createGroup('未命名分组', { withScriptId: scriptId });
             afterSilentChange(scope);
             const header = list?.querySelector(`.${HEADER_CLASS}[data-group-id="${CSS.escape(group.id)}"]`);
-            if (header) startInlineEdit(scope, header, { isNew: true });
+            if (header) startInlineEdit(scope, header);
         } else if (action === 'up' || action === 'down') {
             if (!row) return;
             const sibling = action === 'up' ? row.previousElementSibling : row.nextElementSibling;
@@ -602,7 +600,7 @@ export function initRegexLists({ adapters }) {
         const group = scope.state.createGroup('未命名分组');
         afterSilentChange(scope);
         const header = $list(scope)?.querySelector(`.${HEADER_CLASS}[data-group-id="${CSS.escape(group.id)}"]`);
-        if (header) startInlineEdit(scope, header, { isNew: true });
+        if (header) startInlineEdit(scope, header);
     }
 
     function onListMouseDown(e) {
@@ -894,8 +892,7 @@ export function initRegexLists({ adapters }) {
             list?.classList.remove('applecore-groups-on', 'applecore-regex-list', 'applecore-group-dragging');
             list?.querySelectorAll(`.${HEADER_CLASS}`).forEach(el => el.remove());
             list?.querySelectorAll('.regex-script-label').forEach(row => {
-                row.classList.remove('applecore-group-member', 'applecore-member-collapsed', 'applecore-member-group-off', 'applecore-decorated');
-                delete row.dataset.groupId;
+                row.classList.remove('applecore-member-collapsed', 'applecore-member-group-off', 'applecore-decorated');
                 row.querySelector('.applecore-group-btn')?.remove();
             });
         }

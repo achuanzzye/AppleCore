@@ -64,7 +64,9 @@ export function initFloorManager({ isEnabled }) {
 
     function injectWandItem() {
         const menu = document.querySelector('#extensionsMenu');
-        if (!menu || menu.querySelector(`#${WAND_CONTAINER_ID}`)) return true;
+        // 菜单还没建好返回 false，让轮询继续等（同世界书管理的 ensureWandItem）；
+        // 旧写法无条件 return true，菜单晚到时入口永远注入不进去。
+        if (!menu || menu.querySelector(`#${WAND_CONTAINER_ID}`)) return !!menu;
         const container = el('div', 'extension_container');
         container.id = WAND_CONTAINER_ID;
         const item = el('div', 'list-group-item flex-container flexGap5');
