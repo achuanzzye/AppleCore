@@ -2474,7 +2474,9 @@ body.applecore-char-stage-on #rm_PinAndTabs {
 #applecore_settings .applecore_typo_range b { flex: 0 0 3.2em; text-align: right; font-weight: normal; }
 #applecore_settings .applecore_typo_color { flex: 1; display: flex; align-items: center; gap: 8px; }
 #applecore_settings .applecore_typo_color select { flex: 1; }
-#applecore_settings .applecore_typo_color input[type="color"] { width: 44px; height: 32px; padding: 0; border: none; background: none; }
+#applecore_settings .applecore_typo_color input[type="color"] { width: 36px; height: 36px; flex: none; padding: 0; border: none; background: none; border-radius: 10px; overflow: hidden; appearance: none; -webkit-appearance: none; }
+#applecore_settings .applecore_typo_color input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+#applecore_settings .applecore_typo_color input[type="color"]::-webkit-color-swatch { border: 1px solid rgba(128,128,128,.35); border-radius: 10px; }
 #applecore_settings .applecore_typo_btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 #applecore_settings .applecore_typo_btns .menu_button { min-height: 34px; padding: 4px 12px; }
 #applecore_settings .applecore_typo_check { min-height: 36px; align-items: center; }
@@ -2482,3 +2484,8 @@ body.applecore-char-stage-on #rm_PinAndTabs {
     display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px;
 }
 #applecore_settings .applecore_typo_fontrow .menu_button { min-height: 32px; padding: 2px 10px; }
+#applecore_settings .applecore_typo_fold { border-top: 1px solid rgba(128,128,128,.25); padding: 6px 0; }
+#applecore_settings .applecore_typo_fold > summary { cursor: pointer; font-weight: 600; padding: 8px 2px; list-style: none; }
+#applecore_settings .applecore_typo_fold > summary::-webkit-details-marker { display: none; }
+#applecore_settings .applecore_typo_fold > summary::after { content: '›'; float: right; transition: transform .15s; }
+#applecore_settings .applecore_typo_fold[open] > summary::after { transform: rotate(90deg); }

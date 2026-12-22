@@ -1,12 +1,14 @@
 // 字体排版面板 UI：模块启用时注入到面板里自己的模块块下方（字段区同理，关掉即隐藏）。
 // 粗粒度、手机可操作：预览块在最上面，改什么立刻在预览和聊天里看到。
-import { BUILTIN_FONTS, DECORATIONS, decorationCss, exportBackup, newId, parseBackup, schemeById } from './core.js';
+import { BUILTIN_FONTS, DECORATIONS, decorSpacingMode, decorationCss, exportBackup, newId, parseBackup, schemeById } from './core.js';
 import { deleteImportedFont, ensureFont, familyOf, saveImportedFont } from './fonts.js';
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function mountTypographyUi(container, { settings, save, apply, effectiveScheme, currentTheme }) {
     let editId = settings.currentSchemeId;
+    const foldOpen = { layout: true, color: false, daynight: false, library: false, backup: false };
+    const fold = (key, title, body) => `<details class="applecore_typo_fold" data-fold="${key}"${foldOpen[key] ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
     const editScheme = () => schemeById(settings, editId);
 
     const fontOptions = (value, emptyLabel) => [
@@ -18,8 +20,13 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
     const row = (label, control) => `<label class="applecore_typo_row"><span>${label}</span>${control}</label>`;
     const range = (key, min, max, step, unit) => {
         const v = editScheme()[key];
-        return `<span class="applecore_typo_range"><input type="range" data-key="${key}" min="${min}" max="${max}" step="${step}" value="${v}"><b data-val="${key}">${v}${unit}</b></span>`;
+        return `<span class="applecore_typo_range"><input type="range" data-key="${key}" data-unit="${unit}" min="${min}" max="${max}" step="${step}" value="${v}"><b data-val="${key}">${v}${unit}</b></span>`;
     };
+
+    container.addEventListener('toggle', (e) => {
+        const key = e.target?.dataset?.fold;
+        if (key) foldOpen[key] = e.target.open;
+    }, true);
 
     function render() {
         const sc = editScheme();
@@ -28,8 +35,11 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
         container.innerHTML = `
         <div class="applecore_typo">
             <div class="applecore_typo_preview">
-                <p>夜色漫过窗棂，她把书合上，轻声说<span class="applecore-quote">「明天见。」</span>雨声渐渐远了，只剩下茶香和未说完的话，在灯下慢慢散开。</p>
-                <p>第二段也是这样排的，缩进、行距、段距都按当前编辑的方案来。</p>
+                <p>雨の日、コーヒー、そしてお酒。<span class="applecore-quote">“Rainy day.”</span></p>
+                <p><u>圍繞 - 0-6-1-3-Caleb ---☆</u></p>
+                <h6><s><em>Un po'di auto-paralisi,dose di sonno.lo stato di registrazione,25％</em></s></h6>
+                <hr>
+                <p><code>記録者：Zzye</code></p>
             </div>
             <div class="applecore_typo_note">当前生效：${esc(eff.name)}${theme ? ` · 当前主题：${esc(theme)}` : ''}</div>
             ${row('编辑方案', `<select class="text_pole" data-act="edit-scheme">${settings.schemes.map((s) => `<option value="${s.id}"${s.id === editId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`)}
@@ -40,10 +50,12 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
             </div>
             ${row('正文字体', `<select class="text_pole" data-key="fontId">${fontOptions(sc.fontId, '跟随主题')}</select>`)}
             ${row('引用字体', `<select class="text_pole" data-key="quoteFontId">${fontOptions(sc.quoteFontId, '与正文相同')}</select>`)}
+            ${fold('layout', '排版', `
             ${row('行高', range('lineHeight', 1.2, 2.4, 0.05, ''))}
             ${row('段距', range('paraSpacing', 0, 1.6, 0.1, 'em'))}
             ${row('首行缩进', range('indent', 0, 3, 0.5, 'em'))}
-            ${row('字距', range('letterSpacing', 0, 0.2, 0.01, 'em'))}
+            ${row('字距', range('letterSpacing', 0, 0.2, 0.01, 'em'))}`)}
+            ${fold('color', '颜色与引用装饰', `
             ${row('正文颜色', `<span class="applecore_typo_color"><select class="text_pole" data-key="colorMode">
                 <option value="theme"${sc.colorMode === 'theme' ? ' selected' : ''}>跟随主题</option>
                 <option value="custom"${sc.colorMode === 'custom' ? ' selected' : ''}>自定义</option></select>
@@ -53,7 +65,18 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
                 <option value="custom"${sc.quoteColorMode === 'custom' ? ' selected' : ''}>自定义</option></select>
                 <input type="color" data-key="quoteColor" value="${esc(sc.quoteColor)}"></span>`)}
             ${row('引用装饰', `<select class="text_pole" data-key="decoration">${DECORATIONS.map((d) => `<option value="${d.id}"${sc.decoration === d.id ? ' selected' : ''}>${d.label}</option>`).join('')}</select>`)}
-            <div class="applecore_typo_head">日夜与主题</div>
+            ${sc.decoration !== 'none' ? `
+            ${row('装饰颜色', `<span class="applecore_typo_color"><input type="color" data-key="decorLine" value="${esc(sc.decorLine)}"></span>`)}
+            ${row('引用底色', `<span class="applecore_typo_color"><input type="color" data-key="decorFill" value="${esc(sc.decorFill)}"></span>`)}
+            ${row('装饰粗细', range('decorThickness', 0.5, 4, 0.25, 'px'))}
+            ${decorSpacingMode(sc.decoration) === 'frame' ? `
+            ${row('上下留白', range('decorPadY', 0, 10, 0.5, 'px'))}
+            ${row('左右留白', range('decorPadX', 0, 12, 0.5, 'px'))}` : `
+            ${row(decorSpacingMode(sc.decoration) === 'wash' ? '底纹下移' : '线条距文字', range('decorGap', 0, 8, 0.5, 'px'))}`}
+            ${row('装饰不透明度', range('decorAlpha', 0, 100, 1, '%'))}
+            ${row('底色不透明度', range('decorTint', 0, 100, 1, '%'))}` : ''}
+            `)}
+            ${fold('daynight', '日夜配色', `
             ${row('日夜模式', `<select class="text_pole" data-act="daynight">
                 <option value="system"${settings.dayNightMode === 'system' ? ' selected' : ''}>跟随系统</option>
                 <option value="day"${settings.dayNightMode === 'day' ? ' selected' : ''}>日间</option>
@@ -62,23 +85,20 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
                 <button type="button" class="menu_button" data-act="set-day">此方案设为日间</button>
                 <button type="button" class="menu_button" data-act="set-night">此方案设为夜间</button>
             </div>
-            <label class="checkbox_label applecore_typo_check"><input type="checkbox" data-act="follow-theme"${settings.followTheme ? ' checked' : ''}><span>方案跟随主题（切主题自动切绑定的方案）</span></label>
-            <div class="applecore_typo_btns">
-                <button type="button" class="menu_button" data-act="bind-theme">把此方案绑到当前主题</button>
-            </div>
-            ${Object.keys(settings.themeBindings).length ? `<div class="applecore_typo_note">${Object.entries(settings.themeBindings).map(([t, id]) => `${esc(t)} → ${esc(schemeById(settings, id).name)}`).join('<br>')}</div>` : ''}
-            <div class="applecore_typo_head">字库</div>
+            `)}
+            ${fold('library', '字库', `
             <div class="applecore_typo_note">内置：${BUILTIN_FONTS.map((f) => esc(f.name)).join('、')}</div>
             ${settings.importedFonts.map((f) => `<div class="applecore_typo_fontrow"><span>${esc(f.name)}</span><button type="button" class="menu_button" data-act="delete-font" data-id="${f.id}">删除</button></div>`).join('')}
             <div class="applecore_typo_btns">
                 <button type="button" class="menu_button" data-act="import-font">导入字体文件</button>
             </div>
-            <div class="applecore_typo_head">备份</div>
+            `)}
+            ${fold('backup', '备份', `
             <div class="applecore_typo_btns">
                 <button type="button" class="menu_button" data-act="export">导出备份</button>
                 <button type="button" class="menu_button" data-act="import-backup">导入备份</button>
             </div>
-            <div class="applecore_typo_note">备份只含方案和设置，不含导入的字体文件本体，换设备后字体要重新导入。</div>
+            <div class="applecore_typo_note">备份只含方案和设置，不含导入的字体文件本体，换设备后字体要重新导入。</div>`)}
             <input type="file" data-file="font" accept=".ttf,.otf,.woff,.woff2" hidden>
             <input type="file" data-file="backup" accept=".json,application/json" hidden>
         </div>`;
@@ -108,7 +128,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
             q.style.fontFamily = quoteFont ? `"${quoteFont}", serif` : '';
             q.style.color = sc.quoteColorMode === 'custom' ? sc.quoteColor : 'var(--SmartThemeQuoteColor, inherit)';
             q.style.setProperty('--ac-quote-ink', q.style.color);
-            q.style.cssText += decorationCss(sc.decoration, sc.quoteColorMode === 'custom' ? sc.quoteColor : '');
+            q.style.cssText += decorationCss(sc.decoration, sc);
         }
     }
 
@@ -122,7 +142,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
         if (el.type === 'range') {
             sc[key] = Number(el.value);
             const label = container.querySelector(`[data-val="${key}"]`);
-            if (label) label.textContent = `${el.value}${key === 'lineHeight' ? '' : 'em'}`;
+            if (label) label.textContent = `${el.value}${el.dataset.unit ?? ''}`;
             changed();
         } else if (el.type === 'color') {
             sc[key] = el.value;
@@ -136,13 +156,13 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
         if (el.dataset?.key && el.tagName === 'SELECT') {
             sc[el.dataset.key] = el.value;
             if (el.dataset.key === 'fontId' || el.dataset.key === 'quoteFontId') await ensureFont(el.value);
+            if (el.dataset.key === 'decoration') { save(); apply(); render(); return; }
             changed();
             return;
         }
         const act = el.dataset?.act;
         if (act === 'edit-scheme') { editId = el.value; settings.currentSchemeId = editId; save(); render(); }
         if (act === 'daynight') { settings.dayNightMode = el.value; save(); apply(); render(); }
-        if (act === 'follow-theme') { settings.followTheme = el.checked; save(); apply(); render(); }
         if (el.dataset?.file === 'font' && el.files?.[0]) {
             const file = el.files[0];
             const id = `imported:${newId('font')}`;
@@ -193,20 +213,10 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
             settings.currentSchemeId = editId;
             if (!settings.schemes.some((s) => s.id === settings.daySchemeId)) settings.daySchemeId = editId;
             if (!settings.schemes.some((s) => s.id === settings.nightSchemeId)) settings.nightSchemeId = editId;
-            for (const [t, id] of Object.entries(settings.themeBindings)) {
-                if (!settings.schemes.some((s) => s.id === id)) delete settings.themeBindings[t];
-            }
             save(); apply(); render();
         }
         if (act === 'set-day') { settings.daySchemeId = editId; save(); apply(); render(); }
         if (act === 'set-night') { settings.nightSchemeId = editId; save(); apply(); render(); }
-        if (act === 'bind-theme') {
-            const theme = currentTheme();
-            if (!theme) { window.toastr?.warning?.('没读到当前主题名'); return; }
-            settings.themeBindings[theme] = editId;
-            settings.followTheme = true;
-            save(); apply(); render();
-        }
         if (act === 'delete-font') {
             const id = btn.dataset.id;
             settings.importedFonts = settings.importedFonts.filter((f) => f.id !== id);

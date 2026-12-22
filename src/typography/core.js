@@ -51,6 +51,15 @@ export function defaultScheme(name = '默认方案') {
         quoteColorMode: 'theme',
         quoteColor: '#b3543f',
         decoration: 'none',
+        // 引用装饰调整（照 PuppyType initialDecor）：装饰色/底色/粗细/不透明度/底色不透明度/间距留白
+        decorLine: '#748c80',
+        decorFill: '#849e90',
+        decorThickness: 1,     // px，0.5-4
+        decorAlpha: 32,        // %，0-100
+        decorTint: 0,          // %，0-100
+        decorGap: 0,           // px，0-8（线条距文字/底纹下移）
+        decorPadY: 0,          // px，0-10（上下留白，frame 类装饰）
+        decorPadX: 0,          // px，0-12（左右留白，frame 类装饰）
     };
 }
 
@@ -75,7 +84,18 @@ export function normalizeSettings(raw) {
     if (!raw || typeof raw !== 'object') return base;
     const s = { ...base, ...raw };
     if (!Array.isArray(s.schemes) || !s.schemes.length) s.schemes = base.schemes;
-    s.schemes = s.schemes.map((sc) => ({ ...defaultScheme(sc?.name || '方案'), ...sc, id: sc?.id || newId('scheme') }));
+    s.schemes = s.schemes.map((sc) => {
+        const m = { ...defaultScheme(sc?.name || '方案'), ...sc, id: sc?.id || newId('scheme') };
+        m.decorThickness = clampNum(m.decorThickness, 0.5, 4, 1);
+        m.decorAlpha = clampNum(m.decorAlpha, 0, 100, 32);
+        m.decorTint = clampNum(m.decorTint, 0, 100, 0);
+        m.decorGap = clampNum(m.decorGap, 0, 8, 0);
+        m.decorPadY = clampNum(m.decorPadY, 0, 10, 0);
+        m.decorPadX = clampNum(m.decorPadX, 0, 12, 0);
+        if (!/^#[0-9a-fA-F]{6}$/.test(String(m.decorLine ?? ''))) m.decorLine = '#748c80';
+        if (!/^#[0-9a-fA-F]{6}$/.test(String(m.decorFill ?? ''))) m.decorFill = '#849e90';
+        return m;
+    });
     const ids = new Set(s.schemes.map((sc) => sc.id));
     if (!ids.has(s.currentSchemeId)) s.currentSchemeId = s.schemes[0].id;
     if (!ids.has(s.daySchemeId)) s.daySchemeId = s.schemes[0].id;
@@ -97,9 +117,6 @@ export function schemeById(settings, id) {
  * > 日夜（手动日/夜，或跟随系统深浅）> 当前方案。
  */
 export function resolveScheme(settings, { themeName = '', systemDark = false } = {}) {
-    if (settings.followTheme && themeName && settings.themeBindings[themeName]) {
-        return schemeById(settings, settings.themeBindings[themeName]);
-    }
     const mode = settings.dayNightMode;
     if (mode === 'day') return schemeById(settings, settings.daySchemeId);
     if (mode === 'night') return schemeById(settings, settings.nightSchemeId);
@@ -120,13 +137,20 @@ const clampNum = (v, min, max, fallback) => {
 };
 const safeColor = (v, fallback) => (/^#[0-9a-fA-F]{3,8}$/.test(String(v ?? '')) ? String(v) : fallback);
 
-/** 装饰 CSS（作用于 .applecore-quote）。样式照 PuppyType 的引用装饰视觉重做：
- * 细虚线=text-decoration dashed；复古书页批注=左侧双线+内阴影+渐淡底；
- * 撕纸胶带/铅笔划线/水彩笔刷=SVG 撕边/手绘线；渐淡墨带=底部渐淡带；
- * 半高荧光笔=下半截色带；两段渐隐线=两端渐隐的底线。
- * lineHex 为装饰色（引用自定义色或默认灰绿），不透明度照原版 32%。 */
-export function decorationCss(id, lineHex) {
-    const body = decorationBody(id, lineHex);
+/** 装饰间距模式（照 PuppyType spacingMode）：决定显示哪组调整滑杆。
+ * frame=上下/左右留白（tape/annotation）；wash=底纹下移（watercolor/inkfade/highlighter）；
+ * line=线条距文字（dashed/pencil/doublefade）；none=无。 */
+export function decorSpacingMode(id) {
+    if (['tape', 'annotation'].includes(id)) return 'frame';
+    if (id === 'none') return 'none';
+    if (['highlighter', 'inkfade', 'watercolor'].includes(id)) return 'wash';
+    return 'line';
+}
+
+/** 装饰 CSS（作用于 .applecore-quote）。视觉与调整语义照 PuppyType decorate()/fineDecor()：
+ * opts = scheme 的 decor* 字段（装饰色/底色/粗细/不透明度/底色不透明度/间距留白）。 */
+export function decorationCss(id, opts = {}) {
+    const body = decorationBody(id, opts);
     if (!body) return '';
     // 照 PuppyType decorate()：先重置 background/border/shadow/text-decoration，
     // 再逐条 !important，主题给 q/.quote 的样式才漏不进来。
@@ -135,32 +159,80 @@ export function decorationCss(id, lineHex) {
         .map((d) => `${d.replace(/\s*!important$/, '')} !important;`).join(' ');
 }
 
-function decorationBody(id, lineHex) {
-    const hex = /^#[0-9a-fA-F]{6}$/.test(String(lineHex ?? '')) ? lineHex : '#748c80';
-    const ink = `color-mix(in srgb, ${hex} 32%, transparent)`;
-    const soft = (pct) => `color-mix(in srgb, ${hex} ${pct}%, transparent)`;
-    const svg = (w, h, body) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><g fill="none" stroke="${hex}" opacity="0.32" stroke-width="1" stroke-linecap="round">${body}</g></svg>`)}")`;
-    const ribbon = (h, body, w = 80) => `border-image-source: ${svg(w, h + 1, `<g transform="translate(0 1)">${body}</g>`)}; border-image-slice: 0 0 ${h} 0; border-image-width: 0 0 ${h}px 0; border-image-outset: 0 0 0 0; border-image-repeat: round; border-bottom: ${h}px solid transparent;`;
+function decorationBody(id, opts) {
+    const hex = /^#[0-9a-fA-F]{6}$/.test(String(opts.decorLine ?? '')) ? opts.decorLine : '#748c80';
+    const fill = /^#[0-9a-fA-F]{6}$/.test(String(opts.decorFill ?? '')) ? opts.decorFill : '#849e90';
+    const thickness = clampNum(opts.decorThickness, 0.5, 4, 1);
+    const alpha = clampNum(opts.decorAlpha, 0, 100, 32);
+    const tintPct = clampNum(opts.decorTint, 0, 100, 0);
+    const gap = clampNum(opts.decorGap, 0, 8, 0);
+    const padY = clampNum(opts.decorPadY, 0, 10, 0);
+    const padX = clampNum(opts.decorPadX, 0, 12, 0);
+    const t = `${thickness}px`;
+    const rgba = (h, pct) => `rgba(${[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',')},${pct / 100})`;
+    const ink = rgba(hex, alpha);
+    const softInk = rgba(hex, alpha * 0.48);
+    const tint = rgba(fill, tintPct);
+    const layers = [];
+    const strip = (image, height) => layers.push(`${image} left bottom / 100% ${height} no-repeat`);
+    const svg = (w, h, body) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><g fill="none" stroke="${hex}" opacity="${alpha / 100}" stroke-width="${thickness}" stroke-linecap="round">${body}</g></svg>`)}")`;
+    const props = [];
+    let paddingInline = '';
     switch (id) {
         case 'dashed':
-            return `text-decoration-line: underline; text-decoration-style: dashed; text-decoration-color: ${ink}; text-decoration-thickness: 1px; text-underline-offset: 0.18em; text-decoration-skip-ink: auto;`;
+            props.push('text-decoration-line: underline', 'text-decoration-style: dashed',
+                `text-decoration-color: ${ink}`, `text-decoration-thickness: ${t}`,
+                `text-underline-offset: ${gap ? `calc(.18em + ${gap}px)` : '.18em'}`,
+                'text-decoration-skip-ink: auto');
+            break;
         case 'annotation':
-            return `border-inline-start: 1px double ${ink}; padding-inline: 0.38em; box-shadow: inset 0 -1px ${soft(15)}, inset 0 1px ${soft(15)}, inset 4px 0 ${soft(15)}; background: linear-gradient(90deg, ${soft(15)}, transparent) left bottom / 100% 100% no-repeat; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
+            props.push(`border-inline-start: ${t} double ${ink}`,
+                `box-shadow: inset 0 -1px ${softInk}, inset 0 1px ${softInk}, inset 4px 0 ${softInk}`);
+            paddingInline = '.38em';
+            strip(`linear-gradient(90deg, ${softInk}, transparent)`, '100%');
+            break;
         case 'tape':
-            return `background: ${svg(180, 32, `<path fill="${hex}" opacity="0.48" stroke="none" d="M1 3L180 0L176 6L180 11L176 16L180 23L177 27L180 30L0 32L3 27L0 23L4 19L1 14L3 9Z"/><path opacity="0.4" stroke-dasharray="3 3" d="M6 28L173 26"/>`)} left bottom / 100% 100% no-repeat; padding-inline: 0.25em; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
-        case 'pencil':
-            return ribbon(7, '<path d="M0 4L22 3L41 4L60 2.7L80 4"/><path opacity=".5" stroke-width=".7" d="M7 5L32 4M36 3L62 1M55 5L75 4"/>');
+            strip(svg(180, 32, `<path fill="${hex}" opacity=".48" stroke="none" d="M1 3L180 0L176 6L180 11L176 16L180 23L177 27L180 30L0 32L3 27L0 23L4 19L1 14L3 9Z"/><path opacity=".4" stroke-dasharray="3 3" d="M6 28L173 26"/>`), '100%');
+            paddingInline = '.25em';
+            break;
+        case 'pencil': {
+            const h = 7;
+            props.push(`border-image-source: ${svg(80, h + 1, '<g transform="translate(0 1)"><path d="M0 4L22 3L41 4L60 2.7L80 4"/><path opacity=".5" stroke-width=".7" d="M7 5L32 4M36 3L62 1M55 5L75 4"/></g>')}`,
+                `border-image-slice: 0 0 ${h} 0`, `border-image-width: 0 0 ${h}px 0`,
+                `border-image-outset: 0 0 ${gap}px 0`, 'border-image-repeat: round',
+                `border-bottom: ${h}px solid transparent`);
+            break;
+        }
         case 'watercolor':
-            return `background: ${svg(240, 24, `<path fill="${hex}" opacity="0.36" stroke="none" d="M1 8Q24 2 62 6T161 5L235 3L230 8L240 10L232 19Q190 15 132 21L5 20L12 17L0 14Z"/><path opacity="0.44" d="M9 15Q81 8 231 12M28 19Q130 15 212 17"/>`)} left bottom / 100% calc(0.64em + 1px) no-repeat; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
+            strip(svg(240, 24, `<path fill="${hex}" opacity=".36" stroke="none" d="M1 8Q24 2 62 6T161 5L235 3L230 8L240 10L232 19Q190 15 132 21L5 20L12 17L0 14Z"/><path opacity=".44" d="M9 15Q81 8 231 12M28 19Q130 15 212 17"/>`), `calc(.64em + ${t})`);
+            break;
         case 'inkfade':
-            return `background: linear-gradient(0deg, ${ink}, transparent 95%) left bottom / 100% calc(0.45em + 1px) no-repeat; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
+            strip(`linear-gradient(0deg, ${ink}, transparent 95%)`, `calc(.45em + ${t})`);
+            break;
         case 'highlighter':
-            return `background: linear-gradient(${soft(18)}, ${soft(18)}) left bottom / 100% calc(0.22em + 1px) no-repeat; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
+            strip(`linear-gradient(${rgba(hex, alpha * 0.55)}, ${rgba(hex, alpha * 0.55)})`, `calc(.22em + ${t})`);
+            break;
         case 'doublefade':
-            return `border-image-source: linear-gradient(90deg, transparent, ${ink} 24% 76%, transparent); border-image-slice: 0 0 1 0; border-image-width: 0 0 1px 0; border-bottom: 1px solid transparent;`;
+            props.push(`border-image-source: linear-gradient(90deg, transparent, ${ink} 24% 76%, transparent)`,
+                `border-image-slice: 0 0 ${thickness} 0`, `border-image-width: 0 0 ${t} 0`,
+                `border-image-outset: 0 0 ${gap}px 0`, `border-bottom: ${t} solid transparent`);
+            break;
         default:
             return '';
     }
+    // 间距/留白（照 decorate() 尾部 spacingMode 处理）
+    const mode = decorSpacingMode(id);
+    if (mode === 'frame') {
+        if (padX) paddingInline = `calc(${paddingInline || '0em'} + ${padX}px)`;
+        if (padY) props.push(`padding-block: ${padY}px`, `line-height: calc(1lh + ${padY * 2}px)`);
+    } else if (gap && mode === 'wash') {
+        props.push(`padding-bottom: ${gap}px`);
+    }
+    if (paddingInline) props.push(`padding-inline: ${paddingInline}`);
+    // 底色层：有图层时垫在最下面，没有图层时作 background-color（照 decorate()）
+    if (layers.length) props.push(`background: ${layers.join(', ')}, ${tint}`);
+    else props.push(`background-color: ${tint}`);
+    return props.join('; ') + ';';
 }
 
 /**
@@ -239,7 +311,7 @@ export function buildCss(scheme, familyOf) {
     }
     add(`${quoteSel}${TEXT}, ${quoteSel} ${TEXT}`,
         `color: ${quoteColor} !important; -webkit-text-fill-color: currentColor !important; --ac-quote-ink: ${quoteColor};`);
-    const decor = decorationCss(scheme.decoration, scheme.quoteColorMode === 'custom' ? scheme.quoteColor : '');
+    const decor = decorationCss(scheme.decoration, scheme);
     if (decor) add(quoteSel, decor);
 
     // 面板预览块（预览走内联样式为主，这里补引用装饰与段落）
