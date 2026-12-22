@@ -77,24 +77,25 @@ export default {
         if (chatEl) iframeObserver.observe(chatEl, { childList: true, subtree: true });
 
         const refreshIframeCss = async (scheme) => {
-            const sig = `${scheme.fontId}|${scheme.quoteFontId}|${scheme.regexFontFirst ? 1 : 0}`;
-            if (!scheme.fontId) {
+            const bodyFontId = scheme.fontId || scheme.uiFontId;
+            const sig = `${bodyFontId}|${scheme.quoteFontId}|${scheme.regexFontFirst ? 1 : 0}`;
+            if (!bodyFontId) {
                 iframeCss = '';
                 iframeSig = sig;
                 scheduleScan();
                 return;
             }
-            const parts = [await fontFaceCss(scheme.fontId)];
-            if (scheme.quoteFontId && scheme.quoteFontId !== scheme.fontId) {
+            const parts = [await fontFaceCss(bodyFontId)];
+            if (scheme.quoteFontId && scheme.quoteFontId !== bodyFontId) {
                 parts.push(await fontFaceCss(scheme.quoteFontId));
             }
             // 异步期间方案可能已变，签名对不上就丢弃这次结果
             const eff = effectiveScheme();
-            if (sig !== `${eff.fontId}|${eff.quoteFontId}|${eff.regexFontFirst ? 1 : 0}`) return;
+            if (sig !== `${eff.fontId || eff.uiFontId}|${eff.quoteFontId}|${eff.regexFontFirst ? 1 : 0}`) return;
             // 正则字体优先开：低特异性 body，正则自带字体赢；关：逐元素强压，标题等自带字体也换
             parts.push(scheme.regexFontFirst
-                ? `body { font-family: "${familyOf(scheme.fontId)}", ${FALLBACK}; }`
-                : `body, body *:not(svg):not(svg *) { font-family: "${familyOf(scheme.fontId)}", ${FALLBACK} !important; }`);
+                ? `body { font-family: "${familyOf(bodyFontId)}", ${FALLBACK}; }`
+                : `body, body *:not(svg):not(svg *) { font-family: "${familyOf(bodyFontId)}", ${FALLBACK} !important; }`);
             iframeCss = parts.filter(Boolean).join('\n');
             iframeSig = sig;
             scheduleScan();
@@ -106,7 +107,7 @@ export default {
             // 主题后注入的样式表在同特异性下也压不过我们
             document.head.append(style);
             style.textContent = buildCss(scheme, familyOf);
-            Promise.all([ensureFont(scheme.fontId), ensureFont(scheme.quoteFontId)]).then(() => {
+            Promise.all([ensureFont(scheme.uiFontId), ensureFont(scheme.fontId), ensureFont(scheme.quoteFontId)]).then(() => {
                 document.head.append(style);
                 style.textContent = buildCss(effectiveScheme(), familyOf);
                 refreshIframeCss(effectiveScheme());

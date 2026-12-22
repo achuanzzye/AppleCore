@@ -72,8 +72,9 @@ export function defaultColors() {
 /** 日夜共享字段：字体/排版/装饰形状与调整（装饰颜色在 COLOR_KEYS 里）。 */
 export function defaultShared() {
     return {
-        fontId: '',            // '' = 跟随主题字体；builtin:* / imported:*
-        quoteFontId: '',       // '' = 与正文相同
+        uiFontId: '',          // 界面字体，'' = 跟随主题
+        fontId: '',            // 正文字体，'' = 跟随界面；builtin:* / imported:* / url:*
+        quoteFontId: '',       // 引用字体，'' = 与正文相同
         regexFontFirst: false, // 开：正则自带字体（内联 font-family）不被全局字体盖掉
         lineHeight: 1.6,
         paraSpacing: 0.7,      // em
@@ -111,6 +112,7 @@ const SHARED_KEYS = Object.keys(defaultShared());
 function normalizeShared(raw) {
     const v = { ...defaultShared(), ...pick(raw, SHARED_KEYS) };
     v.regexFontFirst = v.regexFontFirst === true;
+    for (const k of ['uiFontId', 'fontId', 'quoteFontId']) if (typeof v[k] !== 'string') v[k] = '';
     v.decorThickness = clampNum(v.decorThickness, 0.5, 4, 1);
     v.decorAlpha = clampNum(v.decorAlpha, 0, 100, 32);
     v.decorTint = clampNum(v.decorTint, 0, 100, 0);
@@ -357,6 +359,7 @@ const MESSAGE_BOX = ':is(.mes_text,.mes_reasoning,.mes_reasoning_content,.reason
 const FALLBACK = '"PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif';
 
 export function buildCss(scheme, familyOf) {
+    const uiFont = familyOf(scheme.uiFontId);
     const font = familyOf(scheme.fontId);
     const quoteFont = familyOf(scheme.quoteFontId);
     const lineHeight = clampNum(scheme.lineHeight, 1.1, 2.6, 1.7);
@@ -367,8 +370,9 @@ export function buildCss(scheme, familyOf) {
     const quoteColor = scheme.quoteColorMode === 'custom'
         ? safeColor(scheme.quoteColor, '')
         : 'var(--SmartThemeQuoteColor, inherit)';
+    const uiStack = uiFont ? `"${uiFont}", ${FALLBACK}` : '';
     const stack = font ? `"${font}", ${FALLBACK}` : '';
-    const quoteStack = quoteFont ? `"${quoteFont}", ${stack || FALLBACK}` : '';
+    const quoteStack = quoteFont ? `"${quoteFont}", ${stack || uiStack || FALLBACK}` : '';
     const rules = [];
     const add = (selector, body) => { if (body) rules.push(`${selector} { ${body} }`); };
 
@@ -376,15 +380,20 @@ export function buildCss(scheme, familyOf) {
     // 不被全局/聊天字体盖掉。只能识别内联样式，<style> 类规则识别不了。
     const ownFont = scheme.regexFontFirst
         ? ':not([style*="font-family" i]):not([style*="font-family" i] *)' : '';
-    if (font) {
-        // 走 CSS 变量的主题（ST 本体 --mainFontFamily 等）跟着换
+    // CSS 变量跟界面字体，没设界面就跟正文（旧行为）
+    const varStack = uiStack || stack;
+    if (varStack) {
         const vars = ['--mainFontFamily', '--font-main', '--font-code', '--font-number', '--font-label']
-            .map((key) => `${key}: ${stack} !important;`).join(' ');
+            .map((key) => `${key}: ${varStack} !important;`).join(' ');
         add(':root', vars);
-        // 全局：:root 所有后代（图标除外）。低特异性子元素规则也会盖掉继承字体，
-        // 所以必须逐元素设，不能只设容器——这正是 PuppyType 的做法。
-        add(`:root ${RANK}${TEXT}${ownFont}`, `font-family: ${stack} !important;`);
-        // 聊天正文/思维链再罩一层：容器 + 后代（主题皮肤常把字体写在行/p/span 上）
+    }
+    if (uiFont) {
+        // 界面字体：:root 后代逐元素（图标除外），排除 #chat 子树——聊天归正文字体，
+        // 正文没设时靠继承界面字体。面板预览在界面区，靠内联样式画正文字体。
+        add(`:root ${RANK}${TEXT}${ownFont}:not(#chat):not(#chat *)`, `font-family: ${uiStack} !important;`);
+    }
+    if (font) {
+        // 正文字体：聊天正文/思维链容器 + 后代（主题皮肤常把字体写在行/p/span 上）
         const body = `#chat .mes ${MESSAGE_BOX}`;
         add(`${body}${RANK}${TEXT}${ownFont}, ${body} ${RANK}${TEXT}${ownFont}`, `font-family: ${stack} !important;`);
     }

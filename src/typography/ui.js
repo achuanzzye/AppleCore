@@ -55,7 +55,8 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
                 <button type="button" class="menu_button" data-act="rename-scheme">改名</button>
                 <button type="button" class="menu_button" data-act="delete-scheme">删除方案</button>
             </div>
-            ${row('正文字体', `<select class="text_pole" data-key="fontId">${fontOptions(sc.fontId, '跟随主题')}</select>`)}
+            ${row('界面字体', `<select class="text_pole" data-key="uiFontId">${fontOptions(sc.uiFontId, '跟随主题')}</select>`)}
+            ${row('正文字体', `<select class="text_pole" data-key="fontId">${fontOptions(sc.fontId, '跟随界面')}</select>`)}
             ${row('引用字体', `<select class="text_pole" data-key="quoteFontId">${fontOptions(sc.quoteFontId, '与正文相同')}</select>`)}
             <label class="applecore_typo_row applecore_typo_checkrow"><span>正则字体优先</span><input type="checkbox" data-key="regexFontFirst"${sc.regexFontFirst ? ' checked' : ''}></label>
             ${fold('layout', '排版', `
@@ -111,6 +112,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
             <input type="file" data-file="backup" accept=".json,application/json" hidden>
         </div>`;
         // 预览按编辑中的方案走（不一定是生效方案），字体先确保加载
+        ensureFont(sc.uiFontId).then(() => paintPreview());
         ensureFont(sc.fontId).then(() => paintPreview());
         ensureFont(sc.quoteFontId).then(() => paintPreview());
         paintPreview();
@@ -120,7 +122,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
         const sc = editVar();
         const box = container.querySelector('.applecore_typo_preview');
         if (!box) return;
-        const font = familyOf(sc.fontId);
+        const font = familyOf(sc.fontId) || familyOf(sc.uiFontId);
         const quoteFont = familyOf(sc.quoteFontId) || font;
         box.style.fontFamily = font ? `"${font}", serif` : '';
         box.style.lineHeight = sc.lineHeight;
@@ -170,7 +172,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
         }
         if (el.dataset?.key && el.tagName === 'SELECT') {
             targetOf(el.dataset.key)[el.dataset.key] = el.value;
-            if (el.dataset.key === 'fontId' || el.dataset.key === 'quoteFontId') await ensureFont(el.value);
+            if (['uiFontId', 'fontId', 'quoteFontId'].includes(el.dataset.key)) await ensureFont(el.value);
             if (el.dataset.key === 'decoration') { save(); apply(); render(); return; }
             changed();
             return;
@@ -244,6 +246,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
             deleteFontArmed = null;
             settings.importedFonts = settings.importedFonts.filter((f) => f.id !== id);
             settings.schemes.forEach((s) => {
+                if (s.uiFontId === id) s.uiFontId = '';
                 if (s.fontId === id) s.fontId = '';
                 if (s.quoteFontId === id) s.quoteFontId = '';
             });
