@@ -108,7 +108,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
             q.style.fontFamily = quoteFont ? `"${quoteFont}", serif` : '';
             q.style.color = sc.quoteColorMode === 'custom' ? sc.quoteColor : 'var(--SmartThemeQuoteColor, inherit)';
             q.style.setProperty('--ac-quote-ink', q.style.color);
-            q.style.cssText += decorationCss(sc.decoration);
+            q.style.cssText += decorationCss(sc.decoration, sc.quoteColorMode === 'custom' ? sc.quoteColor : '');
         }
     }
 

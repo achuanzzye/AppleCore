@@ -120,27 +120,34 @@ const clampNum = (v, min, max, fallback) => {
 };
 const safeColor = (v, fallback) => (/^#[0-9a-fA-F]{3,8}$/.test(String(v ?? '')) ? String(v) : fallback);
 
-/** 装饰 CSS（作用于 .applecore-quote），颜色走 --ac-quote-ink 变量。 */
-export function decorationCss(id) {
-    const ink = 'var(--ac-quote-ink, currentColor)';
-    const soft = (pct) => `color-mix(in srgb, ${ink} ${pct}%, transparent)`;
+/** 装饰 CSS（作用于 .applecore-quote）。样式照 PuppyType 的引用装饰视觉重做：
+ * 细虚线=text-decoration dashed；复古书页批注=左侧双线+内阴影+渐淡底；
+ * 撕纸胶带/铅笔划线/水彩笔刷=SVG 撕边/手绘线；渐淡墨带=底部渐淡带；
+ * 半高荧光笔=下半截色带；两段渐隐线=两端渐隐的底线。
+ * lineHex 为装饰色（引用自定义色或默认灰绿），不透明度照原版 32%。 */
+export function decorationCss(id, lineHex) {
+    const hex = /^#[0-9a-fA-F]{6}$/.test(String(lineHex ?? '')) ? lineHex : '#748c80';
+    const ink = `color-mix(in srgb, ${hex} 32%, transparent)`;
+    const soft = (pct) => `color-mix(in srgb, ${hex} ${pct}%, transparent)`;
+    const svg = (w, h, body) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><g fill="none" stroke="${hex}" opacity="0.32" stroke-width="1" stroke-linecap="round">${body}</g></svg>`)}")`;
+    const ribbon = (h, body, w = 80) => `border-image-source: ${svg(w, h + 1, `<g transform="translate(0 1)">${body}</g>`)}; border-image-slice: 0 0 ${h} 0; border-image-width: 0 0 ${h}px 0; border-image-outset: 0 0 0 0; border-image-repeat: round; border-bottom: ${h}px solid transparent;`;
     switch (id) {
         case 'dashed':
-            return `border-bottom: 1px dashed ${soft(70)};`;
+            return `text-decoration-line: underline; text-decoration-style: dashed; text-decoration-color: ${ink}; text-decoration-thickness: 1px; text-underline-offset: 0.18em; text-decoration-skip-ink: auto;`;
         case 'annotation':
-            return `background: ${soft(10)}; border-bottom: 2px solid ${soft(55)}; padding: 0 0.12em; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
+            return `border-inline-start: 1px double ${ink}; padding-inline: 0.38em; box-shadow: inset 0 -1px ${soft(15)}, inset 0 1px ${soft(15)}, inset 4px 0 ${soft(15)}; background: linear-gradient(90deg, ${soft(15)}, transparent) left bottom / 100% 100% no-repeat; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
         case 'tape':
-            return `background: linear-gradient(100deg, ${soft(6)}, ${soft(22)} 12%, ${soft(22)} 88%, ${soft(6)}); padding: 0.05em 0.25em; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
+            return `background: ${svg(180, 32, `<path fill="${hex}" opacity="0.48" stroke="none" d="M1 3L180 0L176 6L180 11L176 16L180 23L177 27L180 30L0 32L3 27L0 23L4 19L1 14L3 9Z"/><path opacity="0.4" stroke-dasharray="3 3" d="M6 28L173 26"/>`)} left bottom / 100% 100% no-repeat; padding-inline: 0.25em; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
         case 'pencil':
-            return `text-decoration: underline wavy ${soft(60)} 1px; text-underline-offset: 0.22em;`;
+            return ribbon(7, '<path d="M0 4L22 3L41 4L60 2.7L80 4"/><path opacity=".5" stroke-width=".7" d="M7 5L32 4M36 3L62 1M55 5L75 4"/>');
         case 'watercolor':
-            return `background: linear-gradient(100deg, transparent 0, ${soft(30)} 8%, ${soft(18)} 55%, ${soft(30)} 92%, transparent 100%) bottom / 100% 55% no-repeat; padding: 0 0.1em; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
+            return `background: ${svg(240, 24, `<path fill="${hex}" opacity="0.36" stroke="none" d="M1 8Q24 2 62 6T161 5L235 3L230 8L240 10L232 19Q190 15 132 21L5 20L12 17L0 14Z"/><path opacity="0.44" d="M9 15Q81 8 231 12M28 19Q130 15 212 17"/>`)} left bottom / 100% calc(0.64em + 1px) no-repeat; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
         case 'inkfade':
-            return `background: linear-gradient(90deg, ${soft(32)}, ${soft(10)} 70%, transparent); padding: 0 0.15em; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
+            return `background: linear-gradient(0deg, ${ink}, transparent 95%) left bottom / 100% calc(0.45em + 1px) no-repeat; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
         case 'highlighter':
-            return `background: linear-gradient(transparent 52%, ${soft(38)} 52%, ${soft(38)} 92%, transparent 92%); padding: 0 0.08em; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
+            return `background: linear-gradient(${soft(18)}, ${soft(18)}) left bottom / 100% calc(0.22em + 1px) no-repeat; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
         case 'doublefade':
-            return `background: linear-gradient(90deg, transparent, ${soft(65)} 18%, ${soft(65)} 82%, transparent) bottom 0.08em left / 100% 1px no-repeat, linear-gradient(90deg, transparent, ${soft(35)} 30%, ${soft(35)} 70%, transparent) bottom 0.28em left / 100% 1px no-repeat; padding-bottom: 0.12em; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
+            return `border-image-source: linear-gradient(90deg, transparent, ${ink} 24% 76%, transparent); border-image-slice: 0 0 1 0; border-image-width: 0 0 1px 0; border-bottom: 1px solid transparent;`;
         default:
             return '';
     }
@@ -187,7 +194,7 @@ export function buildCss(scheme, familyOf) {
         `${scope.split(', ').map((s) => `${s} .applecore-quote`).join(', ')} {`,
         quoteFont ? `  font-family: "${quoteFont}", serif !important;` : '',
         `  color: ${quoteColor} !important;`,
-        `  ${decorationCss(scheme.decoration)}`,
+        `  ${decorationCss(scheme.decoration, scheme.quoteColorMode === 'custom' ? scheme.quoteColor : '')}`,
         '}',
     ];
     return lines.filter(Boolean).join('\n');
