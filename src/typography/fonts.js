@@ -1,4 +1,4 @@
-// 字体加载：内置字体走 CDN URL，导入字体文件存 IndexedDB，统一 FontFace API 注册。
+// 字体加载：内置字体走 CDN URL，导入字体文件存 IndexedDB，链接字体走用户填的 URL，统一 FontFace API 注册。
 // 已注册的 family 不重复注册；加载失败静默（回退主题字体），面板里给状态提示。
 import { BUILTIN_FONTS } from './core.js';
 
@@ -33,12 +33,34 @@ async function idb(op, arg, value) {
 }
 
 export const importedFamily = (id) => `AppleCore Imported ${id.replace(/^imported:/, '')}`;
+export const urlFamily = (id) => `AppleCore Url ${id.replace(/^url:/, '')}`;
+
+// 链接字体注册表：id -> url。URL 存在 settings.importedFonts 里，
+// ensureFont/fontFaceCss 只拿到 id，靠这里查地址（模块 init 与面板增删时同步）。
+const urlFonts = new Map();
+export function setUrlFonts(importedFonts) {
+    urlFonts.clear();
+    for (const f of importedFonts ?? []) {
+        if (f?.id?.startsWith('url:') && typeof f.url === 'string' && f.url) urlFonts.set(f.id, f.url);
+    }
+}
+
+/** 按扩展名猜 format()，猜不到不写（浏览器自己嗅）。 */
+function formatOf(url) {
+    const ext = String(url).split(/[?#]/)[0].split('.').pop()?.toLowerCase();
+    return { woff2: 'woff2', woff: 'woff', ttf: 'truetype', otf: 'opentype' }[ext] ?? '';
+}
+const urlSource = (url) => {
+    const fmt = formatOf(url);
+    return `url("${url}")${fmt ? ` format("${fmt}")` : ''}`;
+};
 
 export function familyOf(fontId) {
     if (!fontId) return '';
     const builtin = BUILTIN_FONTS.find((f) => f.id === fontId);
     if (builtin) return builtin.family;
     if (fontId.startsWith('imported:')) return importedFamily(fontId);
+    if (fontId.startsWith('url:')) return urlFamily(fontId);
     return '';
 }
 
@@ -92,6 +114,18 @@ export function ensureFont(fontId) {
                 return '';
             }
         }
+        if (fontId.startsWith('url:')) {
+            const url = urlFonts.get(fontId);
+            if (!url) return '';
+            try {
+                // register 失败会 fetch 成 blob 重试；对方没开 CORS 就静默失败回退主题字体
+                const family = await register(fontId, urlFamily(fontId), urlSource(url), url);
+                loaded.set(fontId, family);
+                return family;
+            } catch {
+                return '';
+            }
+        }
         return '';
     })();
     loading.set(fontId, task);
@@ -114,6 +148,11 @@ export async function fontFaceCss(fontId) {
         const src = builtin.urls.map((u) => `url("${u}") format("woff2")`).join(', ');
         return `@font-face { font-family: "${family}"; src: ${src}; font-display: swap; }`;
     }
+    if (fontId.startsWith('url:')) {
+        const url = urlFonts.get(fontId);
+        if (!url) return '';
+        return `@font-face { font-family: "${family}"; src: ${urlSource(url)}; font-display: swap; }`;
+    }
     if (fontId.startsWith('imported:')) {
         try {
             if (!objectUrls.has(fontId)) {
@@ -135,11 +174,14 @@ export async function saveImportedFont(fontId, file) {
 
 export async function deleteImportedFont(fontId) {
     loaded.delete(fontId);
+    urlFonts.delete(fontId);
     if (objectUrls.has(fontId)) {
         URL.revokeObjectURL(objectUrls.get(fontId));
         objectUrls.delete(fontId);
     }
     for (const face of faces.get(fontId) ?? []) document.fonts.delete(face);
     faces.delete(fontId);
-    try { await idb('delete', fontId); } catch { /* ignore */ }
+    if (!fontId.startsWith('url:')) {
+        try { await idb('delete', fontId); } catch { /* ignore */ }
+    }
 }

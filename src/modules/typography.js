@@ -2,7 +2,7 @@
 // 默认关。设置存 extension_settings.AppleCore.typography，导入字体文件存 IndexedDB。
 // 实现见 src/typography/。首行缩进原来在配套脚本里，现归这里管（脚本里已删）。
 import { buildCss, normalizeSettings, quoteNeedsWrap, resolveScheme } from '../typography/core.js';
-import { ensureFont, familyOf, fontFaceCss } from '../typography/fonts.js';
+import { ensureFont, familyOf, fontFaceCss, setUrlFonts } from '../typography/fonts.js';
 import { createQuoteWrapper } from '../typography/quotes.js';
 import { mountTypographyUi } from '../typography/ui.js';
 
@@ -18,6 +18,7 @@ export default {
     init(ctx) {
         const settings = normalizeSettings(ctx.extensionSettings.typography);
         ctx.extensionSettings.typography = settings;
+        setUrlFonts(settings.importedFonts); // 链接字体 id->url 注册表，ensureFont/iframe 注入靠它查地址
         const style = document.createElement('style');
         style.id = 'applecore_typography_style';
         document.head.append(style);
@@ -76,7 +77,7 @@ export default {
         if (chatEl) iframeObserver.observe(chatEl, { childList: true, subtree: true });
 
         const refreshIframeCss = async (scheme) => {
-            const sig = `${scheme.fontId}|${scheme.quoteFontId}`;
+            const sig = `${scheme.fontId}|${scheme.quoteFontId}|${scheme.regexFontFirst ? 1 : 0}`;
             if (!scheme.fontId) {
                 iframeCss = '';
                 iframeSig = sig;
@@ -88,8 +89,12 @@ export default {
                 parts.push(await fontFaceCss(scheme.quoteFontId));
             }
             // 异步期间方案可能已变，签名对不上就丢弃这次结果
-            if (sig !== `${effectiveScheme().fontId}|${effectiveScheme().quoteFontId}`) return;
-            parts.push(`body { font-family: "${familyOf(scheme.fontId)}", ${FALLBACK}; }`);
+            const eff = effectiveScheme();
+            if (sig !== `${eff.fontId}|${eff.quoteFontId}|${eff.regexFontFirst ? 1 : 0}`) return;
+            // 正则字体优先开：低特异性 body，正则自带字体赢；关：逐元素强压，标题等自带字体也换
+            parts.push(scheme.regexFontFirst
+                ? `body { font-family: "${familyOf(scheme.fontId)}", ${FALLBACK}; }`
+                : `body, body *:not(svg):not(svg *) { font-family: "${familyOf(scheme.fontId)}", ${FALLBACK} !important; }`);
             iframeCss = parts.filter(Boolean).join('\n');
             iframeSig = sig;
             scheduleScan();

@@ -22,8 +22,8 @@ export const DECORATIONS = [
 // Y式筆書CL / 水木明体 原仓库只有 release 资产（无 CORS 头，浏览器加载不了），
 // 已转 woff2 待上传到同一文件夹。main 优先、dev 兜底（dev 测试期 main 还没有）。
 const cdn = (file) => [
-    `https://cdn.jsdelivr.net/gh/achuanzzye/AppleCore@main/fonts/${file}`,
     `https://cdn.jsdelivr.net/gh/achuanzzye/AppleCore@dev/fonts/${file}`,
+    `https://cdn.jsdelivr.net/gh/achuanzzye/AppleCore@main/fonts/${file}`,
 ];
 export const BUILTIN_FONTS = [
     { id: 'builtin:wujinxia', name: '无尽夏', family: 'AppleCore Wujinxia', urls: cdn('wujinxia.woff2') },
@@ -36,6 +36,23 @@ let seq = 0;
 export function newId(prefix) {
     seq += 1;
     return `${prefix}-${Date.now().toString(36)}-${seq.toString(36)}`;
+}
+
+/** 链接字体 URL 校验：只收 http(s)。 */
+export function isHttpUrl(text) {
+    try {
+        const u = new URL(String(text ?? '').trim());
+        return u.protocol === 'http:' || u.protocol === 'https:';
+    } catch { return false; }
+}
+
+/** 从字体链接猜名字：取文件名去扩展名，猜不到回退「链接字体」。 */
+export function fontNameFromUrl(text) {
+    try {
+        const file = new URL(String(text ?? '').trim()).pathname.split('/').filter(Boolean).pop() ?? '';
+        const name = decodeURIComponent(file).replace(/\.(ttf|otf|woff2?)$/i, '').trim();
+        return name || '链接字体';
+    } catch { return '链接字体'; }
 }
 
 /** 日夜各自保存的颜色字段（其余字段日夜共享）。 */
@@ -84,7 +101,7 @@ export function defaultSettings() {
         schemes: [scheme],
         currentSchemeId: scheme.id,
         dayNightMode: 'system', // system | day | night
-        importedFonts: [],      // [{id, name}] 元数据；文件本体在 IndexedDB
+        importedFonts: [],      // [{id, name}] 文件本体在 IndexedDB；链接字体 [{id:'url:*', name, url}] 只存地址
     };
 }
 
@@ -180,6 +197,15 @@ export function normalizeSettings(raw) {
     if (!ids.has(s.currentSchemeId)) s.currentSchemeId = s.schemes[0].id;
     if (!['system', 'day', 'night'].includes(s.dayNightMode)) s.dayNightMode = 'system';
     if (!Array.isArray(s.importedFonts)) s.importedFonts = [];
+    // 导入字体元数据归一化：只留 id/name，链接字体额外留合法 http(s) url
+    s.importedFonts = s.importedFonts
+        .filter((f) => f && typeof f === 'object' && typeof f.id === 'string' && f.id)
+        .map((f) => {
+            const entry = { id: f.id, name: typeof f.name === 'string' && f.name ? f.name : '字体' };
+            if (typeof f.url === 'string' && isHttpUrl(f.url)) entry.url = f.url.trim();
+            return entry;
+        })
+        .filter((f) => !f.id.startsWith('url:') || f.url);
     return s;
 }
 
