@@ -2472,7 +2472,6 @@ body.applecore-char-stage-on #rm_PinAndTabs {
 #applecore_settings .applecore_typo input[type="color"]::-webkit-color-swatch { border: 1px solid rgba(128,128,128,.35); border-radius: 8px; }
 #applecore_settings .applecore_typo_btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 #applecore_settings .applecore_typo_btns .menu_button { min-height: 34px; padding: 4px 12px; }
-#applecore_settings .applecore_typo_check { min-height: 36px; align-items: center; }
 #applecore_settings .applecore_typo_fontrow {
     display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px;
 }
