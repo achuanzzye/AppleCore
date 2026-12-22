@@ -379,8 +379,7 @@ export function buildCss(scheme, familyOf) {
         'text-indent: 0 !important;');
     // 对齐方式：正文段落两端对齐/左对齐，豁免同缩进表
     const align = scheme.textAlign === 'left' ? 'left' : 'justify';
-    add(`:where(#chat .mes_text p)${RANK}`, `text-align: ${align} !important;`);
-    add(`:where(#chat .mes_text :is(${noIndent}) p)${RANK}`, 'text-align: inherit !important;');
+    add(`:where(#chat .mes_text)${RANK}`, `text-align: ${align} !important;`);
 
     // 正文色（inkRules body）：跳过嵌套引用/斜体/粗体，带 text-fill 压主题渐变字
     if (bodyColor) {
