@@ -197,6 +197,10 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
     });
 
     container.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && e.target.type === 'number') {
+            e.preventDefault();
+            e.target.blur();
+        }
         if (e.key === 'Enter' && e.target.matches?.('[data-url-font]')) {
             e.preventDefault();
             container.querySelector('[data-act="add-url-font"]')?.click();
