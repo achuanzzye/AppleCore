@@ -1,0 +1,234 @@
+// 字体排版面板 UI：模块启用时注入到面板里自己的模块块下方（字段区同理，关掉即隐藏）。
+// 粗粒度、手机可操作：预览块在最上面，改什么立刻在预览和聊天里看到。
+import { BUILTIN_FONTS, DECORATIONS, decorationCss, exportBackup, newId, parseBackup, schemeById } from './core.js';
+import { deleteImportedFont, ensureFont, familyOf, saveImportedFont } from './fonts.js';
+
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+export function mountTypographyUi(container, { settings, save, apply, effectiveScheme, currentTheme }) {
+    let editId = settings.currentSchemeId;
+    const editScheme = () => schemeById(settings, editId);
+
+    const fontOptions = (value, emptyLabel) => [
+        `<option value=""${!value ? ' selected' : ''}>${emptyLabel}</option>`,
+        ...BUILTIN_FONTS.map((f) => `<option value="${f.id}"${value === f.id ? ' selected' : ''}>${esc(f.name)}（内置）</option>`),
+        ...settings.importedFonts.map((f) => `<option value="${f.id}"${value === f.id ? ' selected' : ''}>${esc(f.name)}（导入）</option>`),
+    ].join('');
+
+    const row = (label, control) => `<label class="applecore_typo_row"><span>${label}</span>${control}</label>`;
+    const range = (key, min, max, step, unit) => {
+        const v = editScheme()[key];
+        return `<span class="applecore_typo_range"><input type="range" data-key="${key}" min="${min}" max="${max}" step="${step}" value="${v}"><b data-val="${key}">${v}${unit}</b></span>`;
+    };
+
+    function render() {
+        const sc = editScheme();
+        const eff = effectiveScheme();
+        const theme = currentTheme();
+        container.innerHTML = `
+        <div class="applecore_typo">
+            <div class="applecore_typo_preview">
+                <p>夜色漫过窗棂，她把书合上，轻声说<span class="applecore-quote">「明天见。」</span>雨声渐渐远了，只剩下茶香和未说完的话，在灯下慢慢散开。</p>
+                <p>第二段也是这样排的，缩进、行距、段距都按当前编辑的方案来。</p>
+            </div>
+            <div class="applecore_typo_note">当前生效：${esc(eff.name)}${theme ? ` · 当前主题：${esc(theme)}` : ''}</div>
+            ${row('编辑方案', `<select class="text_pole" data-act="edit-scheme">${settings.schemes.map((s) => `<option value="${s.id}"${s.id === editId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`)}
+            <div class="applecore_typo_btns">
+                <button type="button" class="menu_button" data-act="new-scheme">新建方案</button>
+                <button type="button" class="menu_button" data-act="rename-scheme">改名</button>
+                <button type="button" class="menu_button" data-act="delete-scheme">删除方案</button>
+            </div>
+            ${row('正文字体', `<select class="text_pole" data-key="fontId">${fontOptions(sc.fontId, '跟随主题')}</select>`)}
+            ${row('引用字体', `<select class="text_pole" data-key="quoteFontId">${fontOptions(sc.quoteFontId, '与正文相同')}</select>`)}
+            ${row('行高', range('lineHeight', 1.2, 2.4, 0.05, ''))}
+            ${row('段距', range('paraSpacing', 0, 1.6, 0.1, 'em'))}
+            ${row('首行缩进', range('indent', 0, 3, 0.5, 'em'))}
+            ${row('字距', range('letterSpacing', 0, 0.2, 0.01, 'em'))}
+            ${row('正文颜色', `<span class="applecore_typo_color"><select class="text_pole" data-key="colorMode">
+                <option value="theme"${sc.colorMode === 'theme' ? ' selected' : ''}>跟随主题</option>
+                <option value="custom"${sc.colorMode === 'custom' ? ' selected' : ''}>自定义</option></select>
+                <input type="color" data-key="color" value="${esc(sc.color)}"></span>`)}
+            ${row('引用颜色', `<span class="applecore_typo_color"><select class="text_pole" data-key="quoteColorMode">
+                <option value="theme"${sc.quoteColorMode === 'theme' ? ' selected' : ''}>跟随主题</option>
+                <option value="custom"${sc.quoteColorMode === 'custom' ? ' selected' : ''}>自定义</option></select>
+                <input type="color" data-key="quoteColor" value="${esc(sc.quoteColor)}"></span>`)}
+            ${row('引用装饰', `<select class="text_pole" data-key="decoration">${DECORATIONS.map((d) => `<option value="${d.id}"${sc.decoration === d.id ? ' selected' : ''}>${d.label}</option>`).join('')}</select>`)}
+            <div class="applecore_typo_head">日夜与主题</div>
+            ${row('日夜模式', `<select class="text_pole" data-act="daynight">
+                <option value="system"${settings.dayNightMode === 'system' ? ' selected' : ''}>跟随系统</option>
+                <option value="day"${settings.dayNightMode === 'day' ? ' selected' : ''}>日间</option>
+                <option value="night"${settings.dayNightMode === 'night' ? ' selected' : ''}>夜间</option></select>`)}
+            <div class="applecore_typo_btns">
+                <button type="button" class="menu_button" data-act="set-day">此方案设为日间</button>
+                <button type="button" class="menu_button" data-act="set-night">此方案设为夜间</button>
+            </div>
+            <label class="checkbox_label applecore_typo_check"><input type="checkbox" data-act="follow-theme"${settings.followTheme ? ' checked' : ''}><span>方案跟随主题（切主题自动切绑定的方案）</span></label>
+            <div class="applecore_typo_btns">
+                <button type="button" class="menu_button" data-act="bind-theme">把此方案绑到当前主题</button>
+            </div>
+            ${Object.keys(settings.themeBindings).length ? `<div class="applecore_typo_note">${Object.entries(settings.themeBindings).map(([t, id]) => `${esc(t)} → ${esc(schemeById(settings, id).name)}`).join('<br>')}</div>` : ''}
+            <div class="applecore_typo_head">字库</div>
+            <div class="applecore_typo_note">内置：${BUILTIN_FONTS.map((f) => esc(f.name)).join('、')}</div>
+            ${settings.importedFonts.map((f) => `<div class="applecore_typo_fontrow"><span>${esc(f.name)}</span><button type="button" class="menu_button" data-act="delete-font" data-id="${f.id}">删除</button></div>`).join('')}
+            <div class="applecore_typo_btns">
+                <button type="button" class="menu_button" data-act="import-font">导入字体文件</button>
+            </div>
+            <div class="applecore_typo_head">备份</div>
+            <div class="applecore_typo_btns">
+                <button type="button" class="menu_button" data-act="export">导出备份</button>
+                <button type="button" class="menu_button" data-act="import-backup">导入备份</button>
+            </div>
+            <div class="applecore_typo_note">备份只含方案和设置，不含导入的字体文件本体，换设备后字体要重新导入。</div>
+            <input type="file" data-file="font" accept=".ttf,.otf,.woff,.woff2" hidden>
+            <input type="file" data-file="backup" accept=".json,application/json" hidden>
+        </div>`;
+        // 预览按编辑中的方案走（不一定是生效方案），字体先确保加载
+        ensureFont(sc.fontId).then(() => paintPreview());
+        ensureFont(sc.quoteFontId).then(() => paintPreview());
+        paintPreview();
+    }
+
+    function paintPreview() {
+        const sc = editScheme();
+        const box = container.querySelector('.applecore_typo_preview');
+        if (!box) return;
+        const font = familyOf(sc.fontId);
+        const quoteFont = familyOf(sc.quoteFontId) || font;
+        box.style.fontFamily = font ? `"${font}", serif` : '';
+        box.style.lineHeight = sc.lineHeight;
+        box.style.letterSpacing = sc.letterSpacing ? `${sc.letterSpacing}em` : '';
+        box.style.color = sc.colorMode === 'custom' ? sc.color : '';
+        box.querySelectorAll('p').forEach((p) => {
+            p.style.marginBottom = `${sc.paraSpacing}em`;
+            p.style.textIndent = `${sc.indent}em`;
+        });
+        const q = box.querySelector('.applecore-quote');
+        if (q) {
+            q.style.cssText = '';
+            q.style.fontFamily = quoteFont ? `"${quoteFont}", serif` : '';
+            q.style.color = sc.quoteColorMode === 'custom' ? sc.quoteColor : 'var(--SmartThemeQuoteColor, inherit)';
+            q.style.setProperty('--ac-quote-ink', q.style.color);
+            q.style.cssText += decorationCss(sc.decoration);
+        }
+    }
+
+    const changed = () => { save(); apply(); paintPreview(); };
+
+    container.addEventListener('input', (e) => {
+        const el = e.target;
+        const key = el.dataset?.key;
+        if (!key) return;
+        const sc = editScheme();
+        if (el.type === 'range') {
+            sc[key] = Number(el.value);
+            const label = container.querySelector(`[data-val="${key}"]`);
+            if (label) label.textContent = `${el.value}${key === 'lineHeight' ? '' : 'em'}`;
+            changed();
+        } else if (el.type === 'color') {
+            sc[key] = el.value;
+            changed();
+        }
+    });
+
+    container.addEventListener('change', async (e) => {
+        const el = e.target;
+        const sc = editScheme();
+        if (el.dataset?.key && el.tagName === 'SELECT') {
+            sc[el.dataset.key] = el.value;
+            if (el.dataset.key === 'fontId' || el.dataset.key === 'quoteFontId') await ensureFont(el.value);
+            changed();
+            return;
+        }
+        const act = el.dataset?.act;
+        if (act === 'edit-scheme') { editId = el.value; settings.currentSchemeId = editId; save(); render(); }
+        if (act === 'daynight') { settings.dayNightMode = el.value; save(); apply(); render(); }
+        if (act === 'follow-theme') { settings.followTheme = el.checked; save(); apply(); render(); }
+        if (el.dataset?.file === 'font' && el.files?.[0]) {
+            const file = el.files[0];
+            const id = `imported:${newId('font')}`;
+            const name = file.name.replace(/\.(ttf|otf|woff2?)$/i, '');
+            await saveImportedFont(id, file);
+            settings.importedFonts.push({ id, name });
+            const family = await ensureFont(id);
+            if (!family) window.toastr?.warning?.('这个字体文件加载不了，换个文件试试');
+            save(); render();
+        }
+        if (el.dataset?.file === 'backup' && el.files?.[0]) {
+            const parsed = parseBackup(await el.files[0].text());
+            if (!parsed) { window.toastr?.warning?.('备份文件不对，导入失败'); return; }
+            Object.assign(settings, parsed);
+            editId = settings.currentSchemeId;
+            save(); apply(); render();
+            window.toastr?.success?.('字体排版备份已导入');
+        }
+        el.value = '';
+    });
+
+    let deleteArmed = null;
+    container.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-act]');
+        if (!btn || btn.tagName !== 'BUTTON') return;
+        const act = btn.dataset.act;
+        if (act === 'new-scheme') {
+            const sc = { ...editScheme(), id: newId('scheme'), name: `${editScheme().name} 副本` };
+            settings.schemes.push(sc);
+            editId = sc.id; settings.currentSchemeId = sc.id;
+            save(); render();
+        }
+        if (act === 'rename-scheme') {
+            const name = window.prompt?.('方案名字', editScheme().name);
+            if (name?.trim()) { editScheme().name = name.trim(); save(); render(); }
+        }
+        if (act === 'delete-scheme') {
+            if (settings.schemes.length <= 1) { window.toastr?.warning?.('至少留一个方案'); return; }
+            if (deleteArmed !== editId) {
+                deleteArmed = editId;
+                btn.textContent = '再点一次确认删除';
+                setTimeout(() => { deleteArmed = null; render(); }, 2500);
+                return;
+            }
+            deleteArmed = null;
+            settings.schemes = settings.schemes.filter((s) => s.id !== editId);
+            editId = settings.schemes[0].id;
+            settings.currentSchemeId = editId;
+            if (!settings.schemes.some((s) => s.id === settings.daySchemeId)) settings.daySchemeId = editId;
+            if (!settings.schemes.some((s) => s.id === settings.nightSchemeId)) settings.nightSchemeId = editId;
+            for (const [t, id] of Object.entries(settings.themeBindings)) {
+                if (!settings.schemes.some((s) => s.id === id)) delete settings.themeBindings[t];
+            }
+            save(); apply(); render();
+        }
+        if (act === 'set-day') { settings.daySchemeId = editId; save(); apply(); render(); }
+        if (act === 'set-night') { settings.nightSchemeId = editId; save(); apply(); render(); }
+        if (act === 'bind-theme') {
+            const theme = currentTheme();
+            if (!theme) { window.toastr?.warning?.('没读到当前主题名'); return; }
+            settings.themeBindings[theme] = editId;
+            settings.followTheme = true;
+            save(); apply(); render();
+        }
+        if (act === 'delete-font') {
+            const id = btn.dataset.id;
+            settings.importedFonts = settings.importedFonts.filter((f) => f.id !== id);
+            settings.schemes.forEach((s) => {
+                if (s.fontId === id) s.fontId = '';
+                if (s.quoteFontId === id) s.quoteFontId = '';
+            });
+            await deleteImportedFont(id);
+            save(); apply(); render();
+        }
+        if (act === 'import-font') container.querySelector('[data-file="font"]')?.click();
+        if (act === 'import-backup') container.querySelector('[data-file="backup"]')?.click();
+        if (act === 'export') {
+            const blob = new Blob([JSON.stringify(exportBackup(settings), null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'applecore-typography-backup.json';
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        }
+    });
+
+    render();
+    return { refresh: render };
+}

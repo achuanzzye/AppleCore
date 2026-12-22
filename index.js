@@ -55,7 +55,7 @@ async function stopModule(module) {
 export async function init() {
     const settings = extension_settings[NAME] ??= { enabled: {}, options: {} };
     for (const module of MODULES) {
-        settings.enabled[module.id] ??= true;
+        settings.enabled[module.id] ??= module.defaultEnabled !== false;
         settings.options[module.id] ??= {};
         for (const field of module.fields ?? []) settings.options[module.id][field.key] ??= field.default;
     }

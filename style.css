@@ -2452,3 +2452,33 @@ body.applecore-char-stage-on #rm_PinAndTabs {
     color: var(--SmartThemeBodyColor);
     cursor: pointer;
 }
+
+/* 字体排版面板 */
+#applecore_settings .applecore_typo_preview {
+    padding: 10px 12px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--SmartThemeBlurTintColor) 40%, transparent);
+    margin-bottom: 6px;
+}
+#applecore_settings .applecore_typo_preview p { margin-top: 0; }
+#applecore_settings .applecore_typo_note { opacity: 0.7; font-size: 0.85em; margin: 4px 0; }
+#applecore_settings .applecore_typo_head { font-weight: bold; margin: 12px 0 4px; opacity: 0.85; }
+#applecore_settings .applecore_typo_row {
+    display: flex; align-items: center; gap: 8px; min-height: 36px; margin: 2px 0;
+}
+#applecore_settings .applecore_typo_row > span:first-child { flex: 0 0 5.5em; }
+#applecore_settings .applecore_typo_row select { flex: 1; min-height: 32px; }
+#applecore_settings .applecore_typo_range { flex: 1; display: flex; align-items: center; gap: 8px; }
+#applecore_settings .applecore_typo_range input[type="range"] { flex: 1; min-height: 32px; }
+#applecore_settings .applecore_typo_range b { flex: 0 0 3.2em; text-align: right; font-weight: normal; }
+#applecore_settings .applecore_typo_color { flex: 1; display: flex; align-items: center; gap: 8px; }
+#applecore_settings .applecore_typo_color select { flex: 1; }
+#applecore_settings .applecore_typo_color input[type="color"] { width: 44px; height: 32px; padding: 0; border: none; background: none; }
+#applecore_settings .applecore_typo_btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+#applecore_settings .applecore_typo_btns .menu_button { min-height: 34px; padding: 4px 12px; }
+#applecore_settings .applecore_typo_check { min-height: 36px; align-items: center; }
+#applecore_settings .applecore_typo_fontrow {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px;
+}
+#applecore_settings .applecore_typo_fontrow .menu_button { min-height: 32px; padding: 2px 10px; }
