@@ -193,7 +193,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
             save(); apply(); render();
             window.toastr?.success?.('字体排版备份已导入');
         }
-        el.value = '';
+        if (el.dataset?.file) el.value = '';
     });
 
     container.addEventListener('keydown', (e) => {
