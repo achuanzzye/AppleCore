@@ -133,7 +133,7 @@ export default {
 - [ST-BaiBai-Tools](https://github.com/baibai-git/ST-BaiBai-Tools)：分组、世界书、楼层管理器的界面
 - [st-mate](https://github.com/ayan-atelier/st-mate)：接口页、角色详情页、世界书页的界面
 - [PuppyType](https://github.com/puppyyoho/PuppyType)：字体排版模块的功能参考（不复制代码）
-- 内置字体感谢 [Y式筆書](https://github.com/Steve-Yuu/YshiPen-Shuti) 与 [水木明体](https://github.com/MEE-Developers/Mizuki-Ming) 的开源作者
+- 内置字体感谢 [Y式筆書](https://github.com/Steve-Yuu/YshiPen-Shuti) 与 [水木明体](https://github.com/MEE-Developers/Mizuki-Ming) 的开源作者；无尽夏与 3号0807 由作者本人制作提供
 
 ### 角色卡详情页
 
