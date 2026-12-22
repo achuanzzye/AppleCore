@@ -6,11 +6,11 @@
 import {
     SOURCES, SOURCE_IDS, metaOf, readStore, saveStore, newStationId, normalizeStation,
     readSecretsMap, secretMeta, activeSecretMeta, secretTail, writeSecret,
-    findProxyPassword, upsertProxySlot, applyStation, fetchStationModels,
+    upsertProxySlot, applyStation, fetchStationModels,
     adoptInitialStations, hostOnlineState, getCtx,
 } from './st.js';
+import { escapeHtml as esc } from '../core/util.js';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hostOf = (url) => { try { return new URL(url).host; } catch { return url || ''; } };
 
 export function initApiStudio({ isEnabled }) {

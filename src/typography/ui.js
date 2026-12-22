@@ -2,8 +2,8 @@
 // 粗粒度、手机可操作：预览块在最上面，改什么立刻在预览和聊天里看到。
 import { BUILTIN_FONTS, COLOR_KEYS, DECORATIONS, decorSpacingMode, decorationCss, exportBackup, fontNameFromUrl, isHttpUrl, newId, parseBackup, schemeById } from './core.js';
 import { deleteImportedFont, ensureFont, familyOf, saveImportedFont, setUrlFonts } from './fonts.js';
+import { escapeHtml as esc } from '../core/util.js';
 
-const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function mountTypographyUi(container, { settings, save, apply, effectiveScheme }) {
     let editId = settings.currentSchemeId;
@@ -26,10 +26,6 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
     const num = (key, min, max, step, unit) => {
         const v = editVar()[key];
         return `<span class="applecore_typo_num"><input type="number" class="text_pole" data-key="${key}" min="${min}" max="${max}" step="${step}" value="${v}" inputmode="decimal"><b>${unit}</b></span>`;
-    };
-    const range = (key, min, max, step, unit) => {
-        const v = editVar()[key];
-        return `<span class="applecore_typo_range"><input type="range" data-key="${key}" data-unit="${unit}" min="${min}" max="${max}" step="${step}" value="${v}"><b data-val="${key}">${v}${unit}</b></span>`;
     };
 
     container.addEventListener('toggle', (e) => {
@@ -150,11 +146,9 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
         const key = el.dataset?.key;
         if (!key) return;
         const sc = targetOf(key);
-        if (el.type === 'range' || el.type === 'number') {
+        if (el.type === 'number') {
             if (el.value === '' || Number.isNaN(Number(el.value))) return;
             sc[key] = Number(el.value);
-            const label = container.querySelector(`[data-val="${key}"]`);
-            if (label) label.textContent = `${el.value}${el.dataset.unit ?? ''}`;
             changed();
         } else if (el.type === 'color') {
             sc[key] = el.value;

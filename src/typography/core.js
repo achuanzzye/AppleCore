@@ -388,8 +388,8 @@ export function buildCss(scheme, familyOf) {
         add(':root', vars);
     }
     if (uiFont) {
-        // 界面字体：:root 后代逐元素（图标除外），排除 #chat 子树——聊天归正文字体，
-        // 正文没设时靠继承界面字体。面板预览在界面区，靠内联样式画正文字体。
+        // 界面字体：:root 后代逐元素（图标除外），只排除正文/思维链与面板预览——
+        // 聊天正文归正文字体，预览是正文样式，改界面字体不影响它。
         add(`:root ${RANK}${TEXT}${ownFont}:not(.mes_text):not(.mes_text *):not(.mes_reasoning):not(.mes_reasoning *):not(.mes_reasoning_content):not(.mes_reasoning_content *):not(.applecore_typo_preview):not(.applecore_typo_preview *)`, `font-family: ${uiStack} !important;`);
     }
     if (font) {

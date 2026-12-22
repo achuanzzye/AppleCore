@@ -1,7 +1,7 @@
 // 设置面板：扩展页里的「AppleCore」抽屉，顶部导航栏按分类切换，每个功能一行开关 + 若干选项
 import { installCompanionScript } from '../script/install.js';
+import { escapeHtml } from './util.js';
 
-const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function fieldHtml(module, field, value) {
     const name = `${module.id}.${field.key}`;

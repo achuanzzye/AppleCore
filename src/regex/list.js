@@ -13,6 +13,7 @@
 // 见 src/preset/list.js 的对应注释，这里不重复展开。
 
 import { RegexGroupState } from './state.js';
+import { escapeHtml } from '../core/util.js';
 
 const HEADER_CLASS = 'applecore-group-header';
 const MENU_ID = 'applecore_regex_group_menu';
@@ -22,10 +23,6 @@ const SCOPE_DEFS = [
     { key: 'preset', listId: 'saved_preset_scripts', blockId: 'preset_scripts_block' },
     { key: 'scoped', listId: 'saved_scoped_scripts', blockId: 'scoped_scripts_block' },
 ];
-
-function escapeHtml(text) {
-    return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
 
 export function initRegexLists({ adapters }) {
     let destroyed = false;

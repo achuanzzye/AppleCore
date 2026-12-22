@@ -9,6 +9,7 @@
 
 import { getCtx, loadChatOverrides, saveChatOverrides } from '../wb/st.js';
 import { mountEditor } from '../editor/mount.js';
+import { escapeHtml as esc } from '../core/util.js';
 
 const POSITIONS = [
     [0, '↑ 角色设定前', '↑Char'], [1, '↓ 角色设定后', '↓Char'],
@@ -42,7 +43,6 @@ function defaultEntry(uid) {
     };
 }
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const splitKeys = (s) => String(s ?? '').split(/[,，]/).map(x => x.trim()).filter(Boolean);
 const stateOf = (entry) => entry.constant ? 'constant' : entry.vectorized ? 'vectorized' : 'normal';
 

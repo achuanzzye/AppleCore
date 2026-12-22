@@ -16,7 +16,6 @@ import {
     readStore,
     saveChatOverrides,
     saveStore,
-    toast,
     writeEntryStates,
 } from './st.js';
 
