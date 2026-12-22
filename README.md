@@ -122,12 +122,18 @@ export default {
 
 接管原生 API 抽屉的聊天补全区（其余 API 类型块不动）：连接（连接配置）快切 + 当前模型选择，排版照 st-mate「API 与模型工作台」。连接 = 名称/来源/地址/密钥/模型/后处理，存插件设置；只做常用 5 个来源（通用接口、Claude、OpenRouter、AI Studio、Vertex），不做副通道。密钥绝不明文落盘：每站绑定酒馆保险箱的 secretId（`/api/secrets/*`），切站时轮换激活；反代密码只走酒馆原生 `oai.proxies` 槽位（按 URL 匹配）。点连接即应用（写聊天补全设置 + 同步原生控件，不碰预设）；摘要卡有连接（测活兼拉模型）/配置连接/设为默认/复制/删除；模型区可拉取模型列表、搜索或手输、收藏胶囊置顶。首次启用自动接管当前连接，并增量导入酒馆 Connection Manager 的已有配置。
 
+## 字体排版
+
+面板「界面」分类里的「字体排版」模块（默认关）：界面字体、聊天正文字体、行高/段距/首行缩进/字距（不设字号）、正文与引用颜色（跟随主题或自定义）、引用字体与装饰（细虚线 / 复古书页批注 / 撕纸胶带 / 铅笔划线 / 水彩笔刷 / 渐淡墨带 / 半高荧光笔 / 两端渐隐线，只管引号文字、不管 markdown 引用块）。内置四款字体：无尽夏、3号0807（作者自改）、[Y式筆書](https://github.com/Steve-Yuu/YshiPen-Shuti)、[水木明体](https://github.com/MEE-Developers/Mizuki-Ming)，走 CDN 按需加载；也可以自己导入字体文件（存浏览器 IndexedDB）或添加字体链接。设置可存成多个方案，一套方案含日间/夜间两套颜色（字体排版共用，跟随系统或手动切换）；备份可导出/导入 JSON（不含导入字体文件本体）。首行缩进原在配套脚本里，现归本模块管。
+
 ## 参考项目
 
 以下项目只用于参考交互和界面设计，不复制代码：
 
 - [ST-BaiBai-Tools](https://github.com/baibai-git/ST-BaiBai-Tools)：分组、世界书、楼层管理器的界面
 - [st-mate](https://github.com/ayan-atelier/st-mate)：接口页、角色详情页、世界书页的界面
+- [PuppyType](https://github.com/puppyyoho/PuppyType)：字体排版模块的功能参考（不复制代码）
+- 内置字体感谢 [Y式筆書](https://github.com/Steve-Yuu/YshiPen-Shuti) 与 [水木明体](https://github.com/MEE-Developers/Mizuki-Ming) 的开源作者
 
 ### 角色卡详情页
 

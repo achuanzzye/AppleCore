@@ -25,6 +25,7 @@ import apiStudio from './api-studio.js';
 import charDetail from './char-detail.js';
 import generationNotify from './generation-notify.js';
 import keepAlive from './keep-alive.js';
+import typography from './typography.js';
 
 export const MODULES = [
     presetGroups,
@@ -37,4 +38,5 @@ export const MODULES = [
     charDetail,
     generationNotify,
     keepAlive,
+    typography,
 ];

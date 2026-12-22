@@ -14,7 +14,7 @@
 // 记在 prompts[id].ownEnabled 里；开组时按 ownEnabled 原样恢复。ST 只认 prompt_order，
 // 所以遮罩必须落到这一层才真的有效——这是 v1 选定的实现，ownEnabled 就是为此存在的账本。
 
-import { getOaiSettings, getPresetPromptIds, getPromptOrder, getPresetName, savePromptOrder } from './st.js';
+import { getOaiSettings, getPresetPromptIds, getPresetName, savePromptOrder } from './st.js';
 
 const OUR_PATH = ['applecore', 'presetPromptGroups'];
 const BAIBAI_PATH = ['baibaiToolkit', 'presetPromptGroups'];

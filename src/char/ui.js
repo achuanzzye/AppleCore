@@ -8,8 +8,8 @@ import {
     snapshotStore, saveSnapshotStore, captureCurrentStates, allPresetNames, maybeApplySnapshot,
     resetSnapshotApplyKey, toast, getPresetName, exportCharacterCard,
 } from './st.js';
+import { escapeHtml as esc } from '../core/util.js';
 
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = sel => document.querySelector(sel);
 
 export function initCharDetail({ isEnabled, pluginCtx }) {

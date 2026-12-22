@@ -19,16 +19,13 @@
 //   分组名一律行内编辑（不用 ST 弹窗，它的 INPUT 类型在 TT 上是坏的），删除用两步确认。
 
 import { getPresetChangedEventName, getPresetPromptIds, getPromptOrder, getPresetName, onStEvent, savePromptOrder } from './st.js';
+import { escapeHtml } from '../core/util.js';
 
 const LIST_ID = 'completion_prompt_manager_list';
 const MENU_ID = 'applecore_group_menu';
 const HEADER_CLASS = 'applecore-group-header';
 
 const $list = () => document.getElementById(LIST_ID);
-
-function escapeHtml(text) {
-    return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
 
 /** 当前条目顺序：优先 promptManager 的活数组，拿不到时读 DOM。 */
 function currentOrderIds() {

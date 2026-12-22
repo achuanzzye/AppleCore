@@ -49,10 +49,6 @@ export async function execSlash(command) {
     }
 }
 
-export function hasSlash() {
-    return typeof getCtx()?.executeSlashCommandsWithOptions === 'function';
-}
-
 /** 把原文渲染成展示用 HTML（列表展开预览）；拿不到格式化函数时退回转义纯文本 */
 export function formatMessage(text, message, index) {
     const ctx = getCtx();

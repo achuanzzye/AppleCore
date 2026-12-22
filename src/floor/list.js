@@ -4,6 +4,7 @@
 // 窗口内全部交互必须 stopPropagation（红线，与编辑器全屏层同一先例）。
 import { deleteSingleFloor, formatMessage, getChat, isGenerating, setFloorHidden, toast } from './st.js';
 import { openFloorEditor } from './editor.js';
+import { escapeHtml } from '../core/util.js';
 
 const PAGE_SIZE = 30;
 const WAND_CONTAINER_ID = 'applecore_floor_wand';
@@ -21,10 +22,6 @@ export function plainText(mes) {
     const withoutThink = String(mes ?? '').replace(/<think>[\s\S]*?<\/think>/gi, ' ');
     plainDiv.innerHTML = withoutThink.replace(/<br\s*\/?>/gi, '\n');
     return (plainDiv.textContent ?? '').replace(/\s+/g, ' ').trim();
-}
-
-function escapeHtml(text) {
-    return text.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 }
 
 /** 搜索命中片段：以命中点为中心截前后各 48 字，命中处 <mark> */

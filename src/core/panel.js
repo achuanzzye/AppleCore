@@ -1,7 +1,7 @@
 // 设置面板：扩展页里的「AppleCore」抽屉，顶部导航栏按分类切换，每个功能一行开关 + 若干选项
 import { installCompanionScript } from '../script/install.js';
+import { escapeHtml } from './util.js';
 
-const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function fieldHtml(module, field, value) {
     const name = `${module.id}.${field.key}`;
@@ -38,7 +38,7 @@ export async function initPanel({ modules, settings, apply, onModuleToggle }) {
     root.innerHTML = template;
     document.getElementById('extensions_settings2')?.append(root);
 
-    const TAB_ORDER = ['分组', '工具', '界面', '优化'];
+    const TAB_ORDER = ['分组', '工具', '界面', '字体', '优化'];
     const SECTION_ORDER = { 界面: ['页面', '编辑器'] };
     const SECTION_DEFAULT_CLOSED = new Set(['界面:编辑器']);
     const categories = [...new Set(modules.map((m) => m.category))]
