@@ -1,11 +1,12 @@
 // 预设自动保存：ST 本身不会自动保存预设改动（改完条目/参数切换预设就丢），
 // 这里在编辑动作后防抖 1 秒，替用户点一次「更新预设」。
 //
-// 保存路径（按优先级）：
-//   1. 点 #update_oai_preset（ST 原生的更新当前预设按钮，走它自己的落盘逻辑）；
-//   2. 按钮不存在时，尝试 getContext() 暴露的预设保存能力；都没有就放弃并打警告。
+// 保存路径只有一条：点 #update_oai_preset（ST 原生的更新当前预设按钮，走它自己的
+// 落盘逻辑）；按钮不存在就放弃并打警告。为什么没有 getContext 兜底，见
+// saveCurrentPresetNow 里的说明——那条路对 Chat Completion 预设是错的，绝不能恢复。
 // 注意：若 ST 对「更新」弹覆盖确认框，那是 ST 的原生行为，我们不补丁弹窗——README 里有说明。
-// 生成中不保存：跳过并在 3 秒后重试一次，避免和生成抢设置。
+// 生成中先推迟：每 3 秒重试、最多推迟 2 次，之后当生成标记卡住照常存（见 run()）；
+// 切换预设前的 flush 则强制存，不推迟。
 
 import { isGenerating } from './st.js';
 
@@ -34,7 +35,7 @@ export function saveCurrentPresetNow() {
 
 /**
  * 绑定自动保存的触发点。opts: { isEnabled: () => bool }
- * 返回 { schedule, flush, cancelPending, destroy }。
+ * 返回 { schedule, cancelPending, destroy }（flush 是内部的，只供切换监听调用）。
  *
  * 脏标记门控（实测修的）：以前任何路径喊一声 schedule()，1 秒后就点更新按钮。
  * 切换预设的 select 偏偏也在 #openai_settings 里面，它的 change 被误判成「编辑」，
@@ -52,7 +53,6 @@ export function saveCurrentPresetNow() {
  */
 export function initAutosave({ isEnabled }) {
     let timer = null;
-    let retried = false;
     let dirty = false;
 
     let genDefers = 0; // 因「生成中」推迟的次数；见 run() 里的上限逻辑
@@ -75,14 +75,12 @@ export function initAutosave({ isEnabled }) {
             }
         }
         genDefers = 0;
-        retried = false;
         if (saveCurrentPresetNow()) dirty = false; // 存失败就留着脏标记，等下一次 schedule/flush 再试
     };
 
     const schedule = () => {
         if (!isEnabled()) return;
         dirty = true;
-        retried = false;
         clearTimeout(timer);
         timer = setTimeout(run, 1000);
     };
@@ -103,7 +101,6 @@ export function initAutosave({ isEnabled }) {
         clearTimeout(timer);
         timer = null;
         dirty = false;
-        retried = false;
     };
 
     const onClick = (e) => {
@@ -135,7 +132,6 @@ export function initAutosave({ isEnabled }) {
 
     return {
         schedule,
-        flush,
         cancelPending,
         destroy() {
             clearTimeout(timer);

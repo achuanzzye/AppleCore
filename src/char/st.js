@@ -1,7 +1,7 @@
 // 角色卡详情页的数据层：当前编辑角色的定位、绑定世界书读写、
 // 角色属性合并保存（merge-attributes）、预设快照的存储与应用引擎。
 
-import { getContext as presetCtx, getPresetName, getOaiSettings, getPromptManager, getPromptOrder, savePromptOrder, isGenerating } from '../preset/st.js';
+import { getPresetName, getOaiSettings, getPromptManager, getPromptOrder, savePromptOrder, isGenerating } from '../preset/st.js';
 
 export function getContext() {
     try {
@@ -302,4 +302,4 @@ export async function maybeApplySnapshot() {
 
 export function resetSnapshotApplyKey() { lastAppliedKey = ''; }
 
-export { presetCtx, getPresetName };
+export { getPresetName };

@@ -1,7 +1,9 @@
 // 功能模块注册表：新增功能时在这里加一行
 // 模块约定：
 //   id / title / desc / category  —— 面板展示用，category 同时决定它在哪个导航标签下
-//   fields   —— 可配置项，类型 checkbox / text，值为模块自己的选项（面板里读写）
+//   section  —— 可选。同一标签下的小节标题
+//   defaultEnabled —— 可选。false 表示默认关（不写默认开）
+//   fields   —— 可配置项，类型 checkbox / text / select，值为模块自己的选项（面板里读写）
 //   css      —— 可选。(options) => 样式文本；模块启用时才会注入，纯样式的小功能用它就够
 //   init     —— 可选。init(ctx) 在模块启用时调用（面板建好后、或开关从关到开时）。
 //               可以返回一个清理函数；不返回时关闭模块会调用 destroy()。

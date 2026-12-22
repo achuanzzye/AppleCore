@@ -20,7 +20,7 @@ export const DECORATIONS = [
 // 内置字体走本仓库 fonts/ 的 woff2（jsDelivr CDN，CORS 友好）。
 // 无尽夏 / 3号0807 已在 dev 分支 fonts/（2026-12-22 核对）；
 // Y式筆書CL / 水木明体 原仓库只有 release 资产（无 CORS 头，浏览器加载不了），
-// 已转 woff2 待上传到同一文件夹。main 优先、dev 兜底（dev 测试期 main 还没有）。
+// 已转 woff2 待上传到同一文件夹。dev 优先、main 兜底（字体文件只放 dev 分支）。
 const cdn = (file) => [
     `https://cdn.jsdelivr.net/gh/achuanzzye/AppleCore@dev/fonts/${file}`,
     `https://cdn.jsdelivr.net/gh/achuanzzye/AppleCore@main/fonts/${file}`,

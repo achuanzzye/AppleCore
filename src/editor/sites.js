@@ -43,8 +43,6 @@ const FOCUS = [
     { selector: '.qr--set-itemMessage', key: 'quickReply', language: 'macro', sync: 'input', inputDelay: 200 },
 ];
 
-const ALL_KEYS = ['worldBook', 'preset', 'regex', 'quickReply', 'description', 'persona', 'customCss', 'taScript'];
-
 /**
  * @param {{ siteEnabled: (key: string) => boolean }} options
  * @returns {() => void} destroy
@@ -282,5 +280,3 @@ export function initSites({ siteEnabled }) {
         handleSites.clear();
     };
 }
-
-export { ALL_KEYS };

@@ -1,4 +1,4 @@
-// 角色卡详情页：自绘舞台（大图/名字/元信息/四个动作/世界书卡/预设快照卡）
+// 角色卡详情页：自绘舞台（大图/名字/元信息/五个动作/世界书卡/预设快照卡）
 // + 高级定义弹窗只留作者注释 + 预设快照自动应用引擎。
 // 原生收藏条、描述/开场白/作者注释的原生编辑与我们的 CM 编辑器都不动。
 
@@ -12,7 +12,7 @@ import { escapeHtml as esc } from '../core/util.js';
 
 const $ = sel => document.querySelector(sel);
 
-export function initCharDetail({ isEnabled, pluginCtx }) {
+export function initCharDetail({ isEnabled }) {
     let container = null;
     let pollTimer = null;
     let stageToken = '';
@@ -134,16 +134,16 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
                 <div class="accd-card-value">${esc(snapText)}</div>
             </div>
         </div>
-        ${worldOpen ? worldEditorHtml(char, books, isCurrent) : ''}
-        ${presetOpen ? presetEditorHtml(char, snap) : ''}
+        ${worldOpen ? worldEditorHtml(books, isCurrent) : ''}
+        ${presetOpen ? presetEditorHtml(snap) : ''}
         <div class="accd-foot">
             <button type="button" class="accd-back"><i class="fa-solid fa-chevron-left"></i> 返回列表</button>
             <button type="button" class="accd-adv">高级定义（作者注释）<i class="fa-solid fa-chevron-right"></i></button>
         </div>`;
-        bind(char);
+        bind();
     }
 
-    function worldEditorHtml(char, books, isCurrent) {
+    function worldEditorHtml(books, isCurrent) {
         const names = allBookNames();
         const primaryOpts = ['', ...names];
         return `<div class="accd-editor">
@@ -162,7 +162,7 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
     }
 
     let presetMsg = '';
-    function presetEditorHtml(char, snap) {
+    function presetEditorHtml(snap) {
         const presets = allPresetNames();
         const selected = snap?.presetName || (presets.includes($('#settings_preset_openai')?.selectedOptions?.[0]?.textContent?.trim() || '') ? $('#settings_preset_openai').selectedOptions[0].textContent.trim() : presets[0] || '');
         return `<div class="accd-editor">
@@ -181,7 +181,7 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
         </div>`;
     }
 
-    function bind(char) {
+    function bind() {
         container.querySelector('.accd-adv').addEventListener('click', () => clickNative('#advanced_div'));
         // 返回列表：代理原生的 ← 按钮（被插件藏起来了，但点它照样生效）；没有就点 ☰
         container.querySelector('.accd-back').addEventListener('click', () => {
@@ -391,11 +391,21 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
         if (t !== stageToken) { stageToken = t; render(); }
     }
 
+    // 事件绑定留引用，destroy 时逐个解绑；不解的话模块关了监听还在，
+    // 每次切角色/聊天都会再叠一层、重复跑快照应用。
+    let engineBindings = [];
     function startEngine() {
         const ctx = getContext();
-        const on = (name, fn) => { try { ctx?.eventSource?.on?.(ctx.eventTypes?.[name] || name, fn); } catch { /* ignore */ } };
-        on('CHARACTER_SELECTED', () => void maybeApplySnapshot());
-        on('CHAT_CHANGED', () => void maybeApplySnapshot());
+        const source = ctx?.eventSource;
+        if (!source?.on) return;
+        const fn = () => void maybeApplySnapshot();
+        for (const name of ['CHARACTER_SELECTED', 'CHAT_CHANGED']) {
+            const event = ctx.eventTypes?.[name] || name;
+            try {
+                source.on(event, fn);
+                engineBindings.push({ source, event, fn });
+            } catch { /* ignore */ }
+        }
     }
 
     let ensureTimer = null;
@@ -409,6 +419,10 @@ export function initCharDetail({ isEnabled, pluginCtx }) {
     startEngine();
 
     return function destroy() {
+        for (const { source, event, fn } of engineBindings) {
+            try { source.removeListener?.(event, fn); } catch { /* 已尽力 */ }
+        }
+        engineBindings = [];
         observer.disconnect();
         clearInterval(pollTimer);
         container?.remove();

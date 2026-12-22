@@ -193,7 +193,7 @@ export function initList({ state, autosave }) {
     // ST 的通用弹窗在 TT 上拿不到正确的 POPUP_TYPE，输入框是坏的；
     // 改成直接在分组头里把名字换成输入框：回车/失焦提交，Esc 取消（新建组取消则保留默认名）。
 
-    function startInlineEdit(headerEl, { isNew = false } = {}) {
+    function startInlineEdit(headerEl) {
         const group = state.groupById(headerEl?.dataset.groupId);
         const nameEl = headerEl?.querySelector('.applecore-group-name');
         if (!group || !nameEl || nameEl.querySelector('input')) return;
@@ -265,13 +265,6 @@ export function initList({ state, autosave }) {
         header.dataset.deleteArmTimer = String(setTimeout(() => disarmDelete(header), 2500));
     }
 
-    /**
-     * 「新建分组」只做一个图标，挂在酒馆原生 prompt 操作行（.completion_prompt_manager_footer，
-     * 就是插入/删除/导入/导出/重置/新建 prompt 那一排）的末尾——单独占一行太难看，
-     * 用户拍板改成这样。footer 和列表同属 PromptManager 渲染，切预设重渲染后会被
-     * 一起重建，所以每次 decorate 都要检查补挂；footer 还没渲染出来就跳过，
-     * observer 等它出现后会再触发。
-     */
     // ---------- 整个条目列表的折叠（表头行右边的折叠钮） ----------
     // 「名称」那行表头本来就空着，右边挂一个折叠钮：点一下整个列表只剩表头一行，
     // 折叠后表头右边显示分组数量。纯视图状态，不进预设数据，用 localStorage 记。
@@ -304,6 +297,13 @@ export function initList({ state, autosave }) {
         if (list) ensureListFold(list);
     }
 
+    /**
+     * 「新建分组」只做一个图标，挂在酒馆原生 prompt 操作行（.completion_prompt_manager_footer，
+     * 就是插入/删除/导入/导出/重置/新建 prompt 那一排）的末尾——单独占一行太难看，
+     * 用户拍板改成这样。footer 和列表同属 PromptManager 渲染，切预设重渲染后会被
+     * 一起重建，所以每次 decorate 都要检查补挂；footer 还没渲染出来就跳过，
+     * observer 等它出现后会再触发。
+     */
     function ensureNewGroupButton() {
         const footer = document.querySelector('.completion_prompt_manager_footer');
         if (!footer || footer.querySelector('.applecore-group-new')) return;
@@ -378,10 +378,8 @@ export function initList({ state, autosave }) {
                 const gid = state.groupOf(id);
                 const group = gid ? state.groupById(gid) : null;
                 li.classList.add('applecore-decorated');
-                li.classList.toggle('applecore-group-member', !!group);
                 li.classList.toggle('applecore-member-collapsed', !!group?.collapsed);
                 li.classList.toggle('applecore-member-group-off', !!group && !group.enabled);
-                if (group) li.dataset.groupId = gid; else delete li.dataset.groupId;
                 if (!li.querySelector('.applecore-group-btn')) {
                     const btn = document.createElement('span');
                     btn.className = 'applecore-group-btn fa-solid fa-layer-group';
@@ -389,9 +387,7 @@ export function initList({ state, autosave }) {
                     (li.querySelector('.prompt_manager_prompt_controls') ?? li).append(btn);
                 }
             }
-            // 没有原生 sortable 时显示上下移按钮兜底（CSS 控制显隐）
             const hasSortable = !!window.jQuery?.(list).data('ui-sortable');
-            list.classList.toggle('applecore-no-sortable', !hasSortable);
             list.classList.add('applecore-groups-on'); // 作用域标记：条目词符计数隐藏等模块样式只在启用时生效（见 style.css）
             if (hasSortable) excludeHeadersFromSortable(list);
             ensureGripCapture();
@@ -479,7 +475,7 @@ export function initList({ state, autosave }) {
             const group = state.createGroup('未命名分组', { withPromptId: promptId });
             afterSilentChange(); // 先重渲染，再在新分组头里就地改名；创建本身不存档，改名提交时才存
             const header = list?.querySelector(`.${HEADER_CLASS}[data-group-id="${CSS.escape(group.id)}"]`);
-            if (header) startInlineEdit(header, { isNew: true });
+            if (header) startInlineEdit(header);
         } else if (action === 'up' || action === 'down') {
             if (!li) return;
             const sibling = action === 'up' ? li.previousElementSibling : li.nextElementSibling;
@@ -567,7 +563,7 @@ export function initList({ state, autosave }) {
         const group = state.createGroup('未命名分组');
         afterSilentChange(); // 先重渲染，再在新分组头里就地改名；创建本身不存档，改名提交时才存
         const header = $list()?.querySelector(`.${HEADER_CLASS}[data-group-id="${CSS.escape(group.id)}"]`);
-        if (header) startInlineEdit(header, { isNew: true });
+        if (header) startInlineEdit(header);
     }
 
     // 原生 sortable 存在时，拖拽里的按钮点击别被拖拽吞掉
@@ -930,8 +926,7 @@ export function initList({ state, autosave }) {
         list?.querySelector('.applecore-list-fold-wrap')?.remove();
         list?.querySelectorAll(`.${HEADER_CLASS}`).forEach(el => el.remove());
         list?.querySelectorAll('li[data-pm-identifier]').forEach(li => {
-            li.classList.remove('applecore-group-member', 'applecore-member-collapsed', 'applecore-member-group-off', 'applecore-decorated');
-            delete li.dataset.groupId;
+            li.classList.remove('applecore-member-collapsed', 'applecore-member-group-off', 'applecore-decorated');
             li.querySelector('.applecore-group-btn')?.remove();
         });
     };

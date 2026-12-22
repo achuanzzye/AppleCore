@@ -68,7 +68,7 @@ export function initWorldbookUi({ isEnabled }) {
     let selfSaveAt = 0;
     let pollTimer = null;
     let mountTimer = null;
-    let dirty = false; // 抽屉关着时数据被外部改过（WORLDINFO_UPDATED 到达时抽屉是关的），下次打开再重载
+    let dirty = false; // 面板关着时数据被外部改过（WORLDINFO_UPDATED 到达时面板是关的），下次打开再重载
 
     // TT 里这个 select 的 value 不是书名（旧版预览一直读不到就是栽在这），
     // 选中项的显示文本才是书名，两边都通用；占位项（--- 选择以编辑 ---）不算书
@@ -101,7 +101,7 @@ export function initWorldbookUi({ isEnabled }) {
         return !!drawer && drawer.classList.contains('openDrawer');
     };
 
-    // 抽屉打开时按需渲染：书变了就切书（switchBook 会先落盘旧书），
+    // 面板打开时按需渲染：书变了就切书（switchBook 会先落盘旧书），
     // 数据脏了或还没取过就加载；其余情况列表已经在那儿了，不动。
     // 选中书没了（关着时被删了）：清掉旧书状态，显示空态。
     function maybeRenderOnOpen() {
@@ -531,7 +531,6 @@ export function initWorldbookUi({ isEnabled }) {
         const n = Number(t);
         return Number.isFinite(n) ? n : (nullable ? null : 0);
     };
-    const triVal = (v) => (v == null ? '' : v ? '1' : '0');
     const triOptions = (v) => `
         <option value="" ${v == null ? 'selected' : ''}>跟随全局</option>
         <option value="1" ${v === true ? 'selected' : ''}>开</option>
@@ -646,6 +645,14 @@ export function initWorldbookUi({ isEnabled }) {
         body.addEventListener('input', onField);
         body.addEventListener('change', onField);
 
+        // 生成触发器勾选：只增删这一项，保留 triggers 里不认识的旧值，别整表覆盖丢数据
+        body.querySelectorAll('.acwi-trg').forEach(cb => cb.addEventListener('change', () => {
+            const next = new Set(Array.isArray(entry.triggers) ? entry.triggers : []);
+            if (cb.checked) next.add(cb.value); else next.delete(cb.value);
+            entry.triggers = [...next];
+            scheduleSave();
+        }));
+
         // 触发方式分段钮
         body.querySelector('.acwi-seg').addEventListener('click', (e) => {
             const btn = e.target.closest('button[data-state]');
@@ -726,7 +733,7 @@ export function initWorldbookUi({ isEnabled }) {
     // ---------- 增删改 ----------
 
     async function createEntry() {
-        // 懒加载后，刚打开抽屉、书还在取回来的路上时也可能点到新建：等书回来再建
+        // 懒加载后，刚打开面板、书还在取回来的路上时也可能点到新建：等书回来再建
         if (!bookData) {
             if (!bookName) return;
             await loadBook(bookName);
@@ -822,7 +829,7 @@ export function initWorldbookUi({ isEnabled }) {
     function onWorldInfoUpdated() {
         if (Date.now() - selfSaveAt < 2000) return; // 自己存的，别回头重渲染
         if (expandedUid != null) return; // 正在编辑，别把编辑器冲掉
-        // 抽屉关着：只标脏，等打开时再重载（书名变化也在打开时通过
+        // 面板关着：只标脏，等打开时再重载（书名变化也在打开时通过
         // selectedBook() 重新核对，旧书的未存改动仍按旧书名落盘，不会串书）
         if (!isPopupOpen()) { dirty = true; return; }
         // 只在还没选书时采纳原生框；有书之后原生值是陈旧的，只重载我们的书，
@@ -847,9 +854,8 @@ export function initWorldbookUi({ isEnabled }) {
             container.className = 'acwi';
             container.addEventListener('click', onContainerClick);
             list.after(container);
-            renderShell();
-            renderPanel();
-            // 只记书名不取书：抽屉关着时不建卡片列表，等打开再加载
+            renderShell(); // renderShell 末尾已 renderPanel，别重复画一遍
+            // 只记书名不取书：面板关着时不建卡片列表，等打开再加载
             // （maybeRenderOnOpen）；开着就地按需渲染。
             // 只在还没选书时采纳原生框：容器重建时 bookName 还在，不能让
             // 原生框的陈旧值把它盖掉（同 adoptNativeBook）。

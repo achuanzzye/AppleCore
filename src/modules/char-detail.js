@@ -1,4 +1,4 @@
-// 角色卡详情页：编辑抽屉顶部换成自绘舞台（大图/名字/动作/世界书卡/预设快照卡），
+// 角色卡详情页：角色编辑页顶部换成自绘舞台（大图/名字/动作/世界书卡/预设快照卡），
 // 高级定义弹窗只留作者注释；打开绑了快照的角色时自动切预设并恢复条目开关。
 import { initCharDetail } from '../char/ui.js';
 
@@ -10,6 +10,6 @@ export default {
     section: '页面',
     fields: [],
     init(ctx) {
-        return initCharDetail({ isEnabled: () => ctx.enabled, pluginCtx: ctx });
+        return initCharDetail({ isEnabled: () => ctx.enabled });
     },
 };

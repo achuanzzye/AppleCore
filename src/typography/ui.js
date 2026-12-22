@@ -34,7 +34,6 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
     }, true);
 
     function render() {
-        const set = editScheme();
         const sc = editVar();
         const eff = effectiveScheme();
         container.innerHTML = `

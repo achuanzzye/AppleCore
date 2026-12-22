@@ -16,10 +16,6 @@ export function getCtx() {
     }
 }
 
-export function toast(type, message) {
-    if (window.toastr?.[type]) window.toastr[type](message);
-}
-
 /** FNV-1a 哈希，与原脚本 profileKey 完全一致（角色名::哈希(主开场白)）。 */
 export function profileKeyOf(characterName, firstMes) {
     const text = String(firstMes ?? '');

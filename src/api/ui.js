@@ -1,4 +1,4 @@
-// API 工作台界面：在原生 API 抽屉（#rm_api_block）里自绘，藏起原生聊天补全块
+// API 工作台界面：在原生 API 面板（#rm_api_block）里自绘，藏起原生聊天补全块
 // （#openai_api），其余 API 类型块不动。排版照用户给的 st-mate 图：
 // 当前连接条（可折叠列表）→ 摘要卡（连接/配置/默认/复制/删除）→ 当前模型区。
 // 数据层见 src/api/st.js。
@@ -101,7 +101,7 @@ export function initApiStudio({ isEnabled }) {
             ${modelsBlockHtml(st)}
         </div>`;
 
-        bind(st, meta);
+        bind(st);
     }
 
     function modelsBlockHtml(st) {
@@ -173,7 +173,7 @@ export function initApiStudio({ isEnabled }) {
 
     // ---------- 事件 ----------
 
-    function bind(st, meta) {
+    function bind(st) {
         container.querySelector('.acapi-current').addEventListener('click', () => {
             store.listOpen = store.listOpen === false;
             saveStore();
@@ -218,7 +218,7 @@ export function initApiStudio({ isEnabled }) {
             render();
         });
 
-        if (configOpen) bindConfig(st, meta);
+        if (configOpen) bindConfig(st);
 
         const search = container.querySelector('.acapi-model-search');
         search.addEventListener('input', () => {
@@ -261,14 +261,13 @@ export function initApiStudio({ isEnabled }) {
         });
     }
 
-    function bindConfig(st, meta) {
+    function bindConfig(st) {
         const q = (sel) => container.querySelector(sel);
         q('.acapi-cfg-source').addEventListener('change', (e) => {
             // 换来源先把已填的字段收下来再重渲染表单（密钥绑定按来源走，换源即解绑）
             collectConfig(st, { keepKey: false });
             st.source = e.target.value;
             st.secretId = '';
-            st.secretLabel = '';
             saveStore();
             render();
         });
@@ -300,7 +299,7 @@ export function initApiStudio({ isEnabled }) {
         try {
             if (keyValue) {
                 const written = await writeSecret(meta.secretKey, keyValue, st.name);
-                if (written) { st.secretId = written.id; st.secretLabel = written.label; }
+                if (written) st.secretId = written.id;
             }
             if (proxyPwd && meta.urlMode === 'reverse_proxy' && st.url) {
                 const oai = getCtx()?.chatCompletionSettings;
@@ -412,7 +411,6 @@ export function initApiStudio({ isEnabled }) {
         document.getElementById('rm_api_block')?.classList.remove('applecore-api-on');
     }
 
-    store = null;
     ensureMounted();
     observer = new MutationObserver(() => {
         if (!isEnabled()) { destroy(); return; }

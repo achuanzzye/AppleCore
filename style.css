@@ -303,17 +303,7 @@
     align-items: center !important;
     gap: 2px !important;
 }
-#completion_prompt_manager_list.applecore-groups-on .prompt_manager_prompt_controls > * {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    width: 34px !important;
-    min-width: 34px !important;
-    flex: none !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    box-sizing: border-box !important;
-}
+#completion_prompt_manager_list.applecore-groups-on .prompt_manager_prompt_controls > *,
 #completion_prompt_manager_list.applecore-groups-on .prompt-manager-detach-action,
 #completion_prompt_manager_list.applecore-groups-on .prompt-manager-edit-action,
 #completion_prompt_manager_list.applecore-groups-on .prompt-manager-toggle-action {
