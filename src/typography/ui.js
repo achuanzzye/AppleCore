@@ -122,7 +122,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
         const sc = editVar();
         const box = container.querySelector('.applecore_typo_preview');
         if (!box) return;
-        const font = familyOf(sc.fontId) || familyOf(sc.uiFontId);
+        const font = familyOf(sc.fontId);
         const quoteFont = familyOf(sc.quoteFontId) || font;
         box.style.fontFamily = font ? `"${font}", serif` : '';
         box.style.lineHeight = sc.lineHeight;

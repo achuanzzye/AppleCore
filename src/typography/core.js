@@ -390,7 +390,7 @@ export function buildCss(scheme, familyOf) {
     if (uiFont) {
         // 界面字体：:root 后代逐元素（图标除外），排除 #chat 子树——聊天归正文字体，
         // 正文没设时靠继承界面字体。面板预览在界面区，靠内联样式画正文字体。
-        add(`:root ${RANK}${TEXT}${ownFont}:not(#chat):not(#chat *)`, `font-family: ${uiStack} !important;`);
+        add(`:root ${RANK}${TEXT}${ownFont}:not(.mes_text):not(.mes_text *):not(.mes_reasoning):not(.mes_reasoning *):not(.mes_reasoning_content):not(.mes_reasoning_content *):not(.applecore_typo_preview):not(.applecore_typo_preview *)`, `font-family: ${uiStack} !important;`);
     }
     if (font) {
         // 正文字体：聊天正文/思维链容器 + 后代（主题皮肤常把字体写在行/p/span 上）
