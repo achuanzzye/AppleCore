@@ -6,6 +6,7 @@ const DB_NAME = 'applecore-typography';
 const STORE = 'font-files';
 const loaded = new Map(); // fontId -> family
 const loading = new Map(); // fontId -> Promise<family|''>
+const faces = new Map(); // fontId -> FontFace[]（照 PuppyType 的 faces 集，删除/换字体时能摘干净）
 
 function openDb() {
     return new Promise((resolve, reject) => {
@@ -41,10 +42,24 @@ export function familyOf(fontId) {
     return '';
 }
 
-async function register(family, source) {
-    const face = new FontFace(family, source);
-    await face.load();
+// 照 PuppyType 的注册方式：display:'swap'，先 add 进 document.fonts 再 load，
+// CSS 引用 family 时浏览器自己会等/换；URL 直载失败时 fetch 成 blob 再试
+// （他们的 makeRepair 修复路径，CDN 跳转/缓存抽风时救得回来）。
+async function register(fontId, family, source, url) {
+    const face = new FontFace(family, source, { display: 'swap' });
     document.fonts.add(face);
+    faces.set(fontId, [face]);
+    try {
+        await face.load();
+    } catch (err) {
+        if (!url) throw err;
+        const buf = await (await fetch(url)).arrayBuffer();
+        const fixed = new FontFace(family, buf, { display: 'swap' });
+        document.fonts.delete(face);
+        document.fonts.add(fixed);
+        faces.set(fontId, [fixed]);
+        await fixed.load();
+    }
     return family;
 }
 
@@ -58,7 +73,7 @@ export function ensureFont(fontId) {
         if (builtin) {
             for (const url of builtin.urls) {
                 try {
-                    const family = await register(builtin.family, `url("${url}") format("woff2")`);
+                    const family = await register(fontId, builtin.family, `url("${url}") format("woff2")`, url);
                     loaded.set(fontId, family);
                     return family;
                 } catch { /* 换下一个地址（main 没有就 dev） */ }
@@ -70,7 +85,7 @@ export function ensureFont(fontId) {
                 const blob = await idb('get', fontId);
                 if (!blob) return '';
                 const buf = await blob.arrayBuffer();
-                const family = await register(importedFamily(fontId), buf);
+                const family = await register(fontId, importedFamily(fontId), buf);
                 loaded.set(fontId, family);
                 return family;
             } catch {
@@ -90,5 +105,7 @@ export async function saveImportedFont(fontId, file) {
 
 export async function deleteImportedFont(fontId) {
     loaded.delete(fontId);
+    for (const face of faces.get(fontId) ?? []) document.fonts.delete(face);
+    faces.delete(fontId);
     try { await idb('delete', fontId); } catch { /* ignore */ }
 }

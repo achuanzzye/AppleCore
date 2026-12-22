@@ -39,11 +39,14 @@ export default {
 
         const apply = () => {
             const scheme = effectiveScheme();
+            // 照 PuppyType draw()：每次都把 style 挪到 head 末尾，
+            // 主题后注入的样式表在同特异性下也压不过我们
+            document.head.append(style);
             style.textContent = buildCss(scheme, familyOf);
-            ensureFont(scheme.fontId).then(() => {
+            Promise.all([ensureFont(scheme.fontId), ensureFont(scheme.quoteFontId)]).then(() => {
+                document.head.append(style);
                 style.textContent = buildCss(effectiveScheme(), familyOf);
             });
-            ensureFont(scheme.quoteFontId);
             if (quoteNeedsWrap(scheme)) quotes.start(), quotes.refresh();
             else quotes.stop();
         };

@@ -126,6 +126,16 @@ const safeColor = (v, fallback) => (/^#[0-9a-fA-F]{3,8}$/.test(String(v ?? '')) 
  * 半高荧光笔=下半截色带；两段渐隐线=两端渐隐的底线。
  * lineHex 为装饰色（引用自定义色或默认灰绿），不透明度照原版 32%。 */
 export function decorationCss(id, lineHex) {
+    const body = decorationBody(id, lineHex);
+    if (!body) return '';
+    // 照 PuppyType decorate()：先重置 background/border/shadow/text-decoration，
+    // 再逐条 !important，主题给 q/.quote 的样式才漏不进来。
+    const reset = 'background-color: transparent; background-image: none; text-decoration-line: none; border: 0; box-shadow: none; box-decoration-break: clone; -webkit-box-decoration-break: clone;';
+    return `${reset} ${body}`.split(';').map((d) => d.trim()).filter(Boolean)
+        .map((d) => `${d.replace(/\s*!important$/, '')} !important;`).join(' ');
+}
+
+function decorationBody(id, lineHex) {
     const hex = /^#[0-9a-fA-F]{6}$/.test(String(lineHex ?? '')) ? lineHex : '#748c80';
     const ink = `color-mix(in srgb, ${hex} 32%, transparent)`;
     const soft = (pct) => `color-mix(in srgb, ${hex} ${pct}%, transparent)`;
@@ -155,12 +165,27 @@ export function decorationCss(id, lineHex) {
 
 /**
  * 生成注入 CSS。familyOf(fontId) -> font-family 名或 ''（跟随主题/未加载）。
- * 作用域：聊天正文 .mes_text + 面板预览 .applecore_typo_preview。
- * 不设字号（用户定稿不要）。
+ * 引擎照 PuppyType createTypography/css() 扒过来（面板与功能取舍仍是我们的）：
+ * - 特异性 hack：选择器尾巴挂 :not(#ac1#ac2#ac3#ac4#ac5#ac6#ac7)，七个 ID 的分量，
+ *   主题写在 p/span 上的 font-family !important 也压得过（之前只罩容器、
+ *   特异性输给主题，是「只有预览生效、聊天不生效」的原因）；
+ * - 全局字体走 :root 后代（图标字体除外）+ :root 上 --mainFontFamily 等变量，
+ *   走变量的主题也跟着换；聊天正文再单独罩一层容器+后代；
+ * - 作用域含思维链 .mes_reasoning*；引用罩 q（酒馆原生把引号转成 q）
+ *   和我们包的 .applecore-quote（「」『』《》酒馆不转，靠 quotes.js 包）；
+ * - 颜色照 inkRules：正文色跳过嵌套引用/斜体/粗体，带 -webkit-text-fill-color；
+ * - 排版照 readingRules/extraCss：行高罩容器+p，段距 p+p，缩进罩 p 且豁免引用块/列表/代码。
+ * 不设字号（用户定稿不要），不管 markdown blockquote 的装饰。
  */
+const RANK = ':not(#ac1#ac2#ac3#ac4#ac5#ac6#ac7)';
+const ICONS = ':is(.fa,.fas,.far,.fal,.fab,.fad,.fat,.fass,[class^="fa-"],[class*=" fa-"],[class*="material-icons"],[class*="material-symbols"],[class*="material-symbol"],.bi,.glyphicon,.iconfont,svg,svg *,math,math *)';
+const TEXT = `:not(${ICONS})`;
+const MESSAGE_BOX = ':is(.mes_text,.mes_reasoning,.mes_reasoning_content,.reasoning-content,[data-role="reasoning-content"])';
+const FALLBACK = '"PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif';
+
 export function buildCss(scheme, familyOf) {
     const font = familyOf(scheme.fontId);
-    const quoteFont = familyOf(scheme.quoteFontId) || font;
+    const quoteFont = familyOf(scheme.quoteFontId);
     const lineHeight = clampNum(scheme.lineHeight, 1.1, 2.6, 1.7);
     const para = clampNum(scheme.paraSpacing, 0, 2, 0.6);
     const indent = clampNum(scheme.indent, 0, 4, 2);
@@ -169,35 +194,60 @@ export function buildCss(scheme, familyOf) {
     const quoteColor = scheme.quoteColorMode === 'custom'
         ? safeColor(scheme.quoteColor, '')
         : 'var(--SmartThemeQuoteColor, inherit)';
-    const scope = '#chat .mes .mes_text, .applecore_typo_preview';
-    const lines = [
-        `${scope} {`,
-        font ? `  font-family: "${font}", serif !important;` : '',
-        `  line-height: ${lineHeight} !important;`,
-        spacing ? `  letter-spacing: ${spacing}em;` : '',
-        bodyColor ? `  color: ${bodyColor} !important;` : '',
-        `  --ac-quote-ink: ${quoteColor};`,
-        '}',
-        // 主题常把 font-family 直接写在 p/span 上，只设容器会被盖掉（PuppyType 同款教训）：
-        // 正文后代一起设，代码块除外；引用 span 规则在后面且分量更高，不受影响。
-        font ? `#chat .mes .mes_text *:not(code):not(pre):not(code *) { font-family: "${font}", serif !important; }` : '',
-        `#chat .mes .mes_text p, .applecore_typo_preview p {`,
-        `  margin-bottom: ${para}em;`,
-        `  text-indent: ${indent}em;`,
-        '}',
-        // 豁免：代码/引用块/表格/状态类块不缩进（承接原脚本豁免表）
-        '#chat .mes_text pre, #chat .mes_text code, #chat .mes_text blockquote, #chat .mes_text table,',
-        '#chat .mes_text button, #chat .mes_text input, #chat .mes_text textarea, #chat .mes_text summary,',
-        '#chat .mes_text [class*="ytg"], #chat .mes_text [class*="status"], .applecore_typo_preview blockquote {',
-        '  text-indent: 0;',
-        '}',
-        `${scope.split(', ').map((s) => `${s} .applecore-quote`).join(', ')} {`,
-        quoteFont ? `  font-family: "${quoteFont}", serif !important;` : '',
-        `  color: ${quoteColor} !important;`,
-        `  ${decorationCss(scheme.decoration, scheme.quoteColorMode === 'custom' ? scheme.quoteColor : '')}`,
-        '}',
-    ];
-    return lines.filter(Boolean).join('\n');
+    const stack = font ? `"${font}", ${FALLBACK}` : '';
+    const quoteStack = quoteFont ? `"${quoteFont}", ${stack || FALLBACK}` : '';
+    const rules = [];
+    const add = (selector, body) => { if (body) rules.push(`${selector} { ${body} }`); };
+
+    if (font) {
+        // 走 CSS 变量的主题（ST 本体 --mainFontFamily 等）跟着换
+        const vars = ['--mainFontFamily', '--font-main', '--font-code', '--font-number', '--font-label']
+            .map((key) => `${key}: ${stack} !important;`).join(' ');
+        add(':root', vars);
+        // 全局：:root 所有后代（图标除外）。低特异性子元素规则也会盖掉继承字体，
+        // 所以必须逐元素设，不能只设容器——这正是 PuppyType 的做法。
+        add(`:root ${RANK}${TEXT}`, `font-family: ${stack} !important;`);
+        // 聊天正文/思维链再罩一层：容器 + 后代（主题皮肤常把字体写在行/p/span 上）
+        const body = `#chat .mes ${MESSAGE_BOX}`;
+        add(`${body}${RANK}${TEXT}, ${body} ${RANK}${TEXT}`, `font-family: ${stack} !important;`);
+    }
+
+    // 排版（readingRules）：行高罩容器与 p；段距用 p+p 相邻边距；字距罩容器与 p
+    const scope = `:is(.mes_text,.mes_reasoning_content,.reasoning-content,[data-role="reasoning-content"])`;
+    add(`:where(${scope}, ${scope} p)${RANK}`, `line-height: ${lineHeight} !important;`);
+    add(`:where(${scope} p:has(+ p))${RANK}`, 'margin-block-end: 0 !important;');
+    add(`:where(${scope} p + p)${RANK}`, `margin-block-start: ${para}em !important;`);
+    if (spacing) add(`:where(${scope})${RANK}, :where(${scope} p)${RANK}`, `letter-spacing: ${spacing}em !important;`);
+    // 首行缩进（extraCss indent）：罩 p，豁免引用块/列表/代码内段落与状态类块
+    add(`:where(${scope} p)${RANK}:not(:where(blockquote *, li *, pre *))`,
+        `text-indent: ${indent}em !important;`);
+    add('#chat .mes_text [class*="ytg"], #chat .mes_text [class*="status"]', 'text-indent: 0 !important;');
+
+    // 正文色（inkRules body）：跳过嵌套引用/斜体/粗体，带 text-fill 压主题渐变字
+    if (bodyColor) {
+        const nested = ':is(q,blockquote,.quote,.applecore-quote,em,i,.italic,.italics,b,strong,[style*="font-style" i])';
+        const anchor = ':where(.mes_text)';
+        add(`${anchor}${RANK}${TEXT}, ${anchor} ${RANK}${TEXT}:not(:where(${nested}, ${nested} *))`,
+            `color: ${bodyColor} !important; -webkit-text-fill-color: currentColor !important;`);
+    }
+
+    // 引用（quoteRules + decorate）：q 与 .applecore-quote，字体/颜色/装饰
+    // blockquote 不在内（用户定稿：装饰不管 markdown 引用块）
+    const quoteSel = `:where(${MESSAGE_BOX} :is(q, .applecore-quote))${RANK}`;
+    if (quoteStack) {
+        add(`${quoteSel}${TEXT}, ${quoteSel} ${TEXT}`, `font-family: ${quoteStack} !important;`);
+    }
+    add(`${quoteSel}${TEXT}, ${quoteSel} ${TEXT}`,
+        `color: ${quoteColor} !important; -webkit-text-fill-color: currentColor !important; --ac-quote-ink: ${quoteColor};`);
+    const decor = decorationCss(scheme.decoration, scheme.quoteColorMode === 'custom' ? scheme.quoteColor : '');
+    if (decor) add(quoteSel, decor);
+
+    // 面板预览块（预览走内联样式为主，这里补引用装饰与段落）
+    add('.applecore_typo_preview p', `margin-bottom: ${para}em; text-indent: ${indent}em;`);
+    add('.applecore_typo_preview blockquote', 'text-indent: 0;');
+    if (decor) add('.applecore_typo_preview .applecore-quote', decor);
+
+    return rules.join('\n');
 }
 
 /** 备份导出对象（不含导入字体文件本体）。 */
