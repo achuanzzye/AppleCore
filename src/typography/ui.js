@@ -19,7 +19,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
     const fontOptions = (value, emptyLabel) => [
         `<option value=""${!value ? ' selected' : ''}>${emptyLabel}</option>`,
         ...BUILTIN_FONTS.map((f) => `<option value="${f.id}"${value === f.id ? ' selected' : ''}>${esc(f.name)}</option>`),
-        ...settings.importedFonts.map((f) => `<option value="${f.id}"${value === f.id ? ' selected' : ''}>${esc(f.name)}（${f.url ? '链接' : '导入'}）</option>`),
+        ...settings.importedFonts.map((f) => `<option value="${f.id}"${value === f.id ? ' selected' : ''}>${esc(f.name)}${f.url ? '（链接）' : ''}</option>`),
     ].join('');
 
     const row = (label, control) => `<label class="applecore_typo_row"><span>${label}</span>${control}</label>`;
