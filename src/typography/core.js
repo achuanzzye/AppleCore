@@ -171,7 +171,10 @@ export function buildCss(scheme, familyOf) {
         bodyColor ? `  color: ${bodyColor} !important;` : '',
         `  --ac-quote-ink: ${quoteColor};`,
         '}',
-        `#chat .mes_text p, .applecore_typo_preview p {`,
+        // 主题常把 font-family 直接写在 p/span 上，只设容器会被盖掉（PuppyType 同款教训）：
+        // 正文后代一起设，代码块除外；引用 span 规则在后面且分量更高，不受影响。
+        font ? `#chat .mes .mes_text *:not(code):not(pre):not(code *) { font-family: "${font}", serif !important; }` : '',
+        `#chat .mes .mes_text p, .applecore_typo_preview p {`,
         `  margin-bottom: ${para}em;`,
         `  text-indent: ${indent}em;`,
         '}',
