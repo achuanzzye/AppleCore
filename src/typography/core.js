@@ -326,7 +326,7 @@ function decorationBody(id, opts) {
  */
 const RANK = ':not(#ac1#ac2#ac3#ac4#ac5#ac6#ac7)';
 const ICONS = ':is(.fa,.fas,.far,.fal,.fab,.fad,.fat,.fass,[class^="fa-"],[class*=" fa-"],[class*="material-icons"],[class*="material-symbols"],[class*="material-symbol"],.bi,.glyphicon,.iconfont,svg,svg *,math,math *)';
-const TEXT = `:not(${ICONS}):not(code):not(pre):not(code *):not(pre *)`;
+const TEXT = `:not(${ICONS})`;
 const MESSAGE_BOX = ':is(.mes_text,.mes_reasoning,.mes_reasoning_content,.reasoning-content,[data-role="reasoning-content"])';
 const FALLBACK = '"PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif';
 
