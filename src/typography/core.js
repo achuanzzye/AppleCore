@@ -265,7 +265,9 @@ export function decorationCss(id, opts = {}) {
 function decorationBody(id, opts) {
     const hex = /^#[0-9a-fA-F]{6}$/.test(String(opts.decorLine ?? '')) ? opts.decorLine : '#748c80';
     const fill = /^#[0-9a-fA-F]{6}$/.test(String(opts.decorFill ?? '')) ? opts.decorFill : '#849e90';
-    const thickness = clampNum(opts.decorThickness, 0.5, 4, 1);
+    const rawThickness = clampNum(opts.decorThickness, 0.5, 4, 1);
+    // 粗细变化放大：1 以下照旧，1 以上每档 ×3，不然拉满也看不出差别
+    const thickness = rawThickness <= 1 ? rawThickness : 1 + (rawThickness - 1) * 3;
     const alpha = clampNum(opts.decorAlpha, 0, 100, 32);
     const tintPct = clampNum(opts.decorTint, 0, 100, 0);
     const gap = clampNum(opts.decorGap, 0, 8, 0);
@@ -310,10 +312,10 @@ function decorationBody(id, opts) {
             strip(svg(240, 24, `<path fill="${hex}" opacity=".36" stroke="none" d="M1 8Q24 2 62 6T161 5L235 3L230 8L240 10L232 19Q190 15 132 21L5 20L12 17L0 14Z"/><path opacity=".44" d="M9 15Q81 8 231 12M28 19Q130 15 212 17"/>`), `calc(.64em + ${t})`);
             break;
         case 'inkfade':
-            strip(`linear-gradient(0deg, ${ink}, transparent 95%)`, `calc(.45em + ${t})`);
+            strip(`linear-gradient(0deg, ${ink}, transparent 95%)`, `calc(.2em + ${thickness * 5}px)`);
             break;
         case 'highlighter':
-            strip(`linear-gradient(${rgba(hex, alpha * 0.55)}, ${rgba(hex, alpha * 0.55)})`, `calc(.22em + ${t})`);
+            strip(`linear-gradient(${rgba(hex, alpha * 0.55)}, ${rgba(hex, alpha * 0.55)})`, `calc(.1em + ${thickness * 4}px)`);
             break;
         case 'doublefade':
             props.push(`border-image-source: linear-gradient(90deg, transparent, ${ink} 24% 76%, transparent)`,
@@ -330,6 +332,11 @@ function decorationBody(id, opts) {
         if (padY) props.push(`padding-block: ${padY}px`, `line-height: calc(1lh + ${padY * 2}px)`);
     } else if (gap && mode === 'wash') {
         props.push(`padding-bottom: ${gap}px`);
+    }
+    if (tintPct > 0) {
+        // 底色圆角：box-decoration-break: clone 已在 reset 里，换行每段各自圆角
+        props.push('border-radius: .35em');
+        if (!paddingInline) paddingInline = '.15em';
     }
     if (paddingInline) props.push(`padding-inline: ${paddingInline}`);
     // 底色层：有图层时垫在最下面，没有图层时作 background-color（照 decorate()）

@@ -78,7 +78,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
             ${row('引用装饰', `<select class="text_pole" data-key="decoration">${DECORATIONS.map((d) => `<option value="${d.id}"${sc.decoration === d.id ? ' selected' : ''}>${d.label}</option>`).join('')}</select>`)}
             ${sc.decoration !== 'none' ? `
             <div class="applecore_typo_row applecore_typo_decorcolors"><span>装饰颜色</span><input type="color" data-key="decorLine" value="${esc(sc.decorLine)}" style="background-color:${esc(sc.decorLine)}"><span>引用底色</span><input type="color" data-key="decorFill" value="${esc(sc.decorFill)}" style="background-color:${esc(sc.decorFill)}"></div>
-            ${row('装饰粗细', num('decorThickness', 0.5, 4, 0.25, 'px'))}
+            ${sc.decoration === 'tape' ? '' : row('装饰粗细', num('decorThickness', 0.5, 4, 0.25, 'px'))}
             ${decorSpacingMode(sc.decoration) === 'frame' ? `
             ${row('上下留白', num('decorPadY', 0, 10, 0.5, 'px'))}
             ${row('左右留白', num('decorPadX', 0, 12, 0.5, 'px'))}` : `
