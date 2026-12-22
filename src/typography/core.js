@@ -162,13 +162,13 @@ export function buildCss(scheme, familyOf) {
     const quoteColor = scheme.quoteColorMode === 'custom'
         ? safeColor(scheme.quoteColor, '')
         : 'var(--SmartThemeQuoteColor, inherit)';
-    const scope = '#chat .mes_text, .applecore_typo_preview';
+    const scope = '#chat .mes .mes_text, .applecore_typo_preview';
     const lines = [
         `${scope} {`,
-        font ? `  font-family: "${font}", serif;` : '',
-        `  line-height: ${lineHeight};`,
+        font ? `  font-family: "${font}", serif !important;` : '',
+        `  line-height: ${lineHeight} !important;`,
         spacing ? `  letter-spacing: ${spacing}em;` : '',
-        bodyColor ? `  color: ${bodyColor};` : '',
+        bodyColor ? `  color: ${bodyColor} !important;` : '',
         `  --ac-quote-ink: ${quoteColor};`,
         '}',
         `#chat .mes_text p, .applecore_typo_preview p {`,
@@ -182,8 +182,8 @@ export function buildCss(scheme, familyOf) {
         '  text-indent: 0;',
         '}',
         `${scope.split(', ').map((s) => `${s} .applecore-quote`).join(', ')} {`,
-        quoteFont ? `  font-family: "${quoteFont}", serif;` : '',
-        `  color: ${quoteColor};`,
+        quoteFont ? `  font-family: "${quoteFont}", serif !important;` : '',
+        `  color: ${quoteColor} !important;`,
         `  ${decorationCss(scheme.decoration)}`,
         '}',
     ];

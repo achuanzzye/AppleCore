@@ -18,7 +18,7 @@ export default {
     id: 'typography',
     title: '字体排版',
     desc: '聊天字体、排版与引用装饰，方案可保存、可跟随主题和日夜切换',
-    category: '界面',
+    category: '字体',
     defaultEnabled: false,
     fields: [],
     init(ctx) {
