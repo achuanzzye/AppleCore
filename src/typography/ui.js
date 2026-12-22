@@ -53,11 +53,6 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
                 <button type="button" class="menu_button" data-act="rename-scheme">改名</button>
                 <button type="button" class="menu_button" data-act="delete-scheme">删除方案</button>
             </div>
-            <div class="applecore_typo_row"><span>编辑</span><span class="applecore_typo_btns applecore_typo_vartoggle">
-                <button type="button" class="menu_button" data-act="edit-day" aria-pressed="${editVariant === 'day'}">日间</button>
-                <button type="button" class="menu_button" data-act="edit-night" aria-pressed="${editVariant === 'night'}">夜间</button>
-            </span></div>
-            <div class="applecore_typo_note">日间/夜间只影响颜色（正文、引用、装饰、底色），字体排版共用一套。</div>
             ${row('正文字体', `<select class="text_pole" data-key="fontId">${fontOptions(sc.fontId, '跟随主题')}</select>`)}
             ${row('引用字体', `<select class="text_pole" data-key="quoteFontId">${fontOptions(sc.quoteFontId, '与正文相同')}</select>`)}
             <label class="applecore_typo_row applecore_typo_checkrow"><span>正则字体优先</span><input type="checkbox" data-key="regexFontFirst"${sc.regexFontFirst ? ' checked' : ''}></label>
@@ -70,6 +65,11 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
                 <option value="justify"${sc.textAlign !== 'left' ? ' selected' : ''}>两端对齐</option>
                 <option value="left"${sc.textAlign === 'left' ? ' selected' : ''}>左对齐</option></select>`)}`)}
             ${fold('color', '配色与日夜', `
+            <div class="applecore_typo_row"><span>编辑</span><span class="applecore_typo_btns applecore_typo_vartoggle">
+                <button type="button" class="menu_button" data-act="edit-day" aria-pressed="${editVariant === 'day'}">日间</button>
+                <button type="button" class="menu_button" data-act="edit-night" aria-pressed="${editVariant === 'night'}">夜间</button>
+            </span></div>
+            <div class="applecore_typo_note">日间/夜间只影响颜色（正文、引用、装饰、底色），字体排版共用一套。</div>
             ${row('正文颜色', `<span class="applecore_typo_color"><select class="text_pole" data-key="colorMode">
                 <option value="theme"${sc.colorMode === 'theme' ? ' selected' : ''}>跟随主题</option>
                 <option value="custom"${sc.colorMode === 'custom' ? ' selected' : ''}>自定义</option></select>
