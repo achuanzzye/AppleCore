@@ -19,7 +19,6 @@ const POSITIONS = [
 ];
 const ROLES = [[0, '系统', 'SYS'], [1, '用户', 'USR'], [2, '助手', 'AI']];
 const LOGICS = [[0, '与任意'], [1, '非所有'], [2, '非任意'], [3, '与所有']];
-const TRIGGERS = [['normal', '普通'], ['continue', '续写'], ['impersonate', '冒充'], ['swipe', '滑动'], ['regenerate', '重新生成'], ['quiet', '安静']];
 const STATES = {
     constant: { label: '一直生效', dot: 'is-constant' },
     normal: { label: '提到词触发', dot: 'is-normal' },
@@ -594,10 +593,6 @@ export function initWorldbookUi({ isEnabled }) {
                 ${fieldRow('绑定到角色或标签·名称（逗号分隔）', `<input type="text" class="text_pole acwi-f" data-f="cfNames" value="${esc(cfNames.join(', '))}">`)}
                 ${fieldRow('绑定到角色或标签·标签（逗号分隔）', `<input type="text" class="text_pole acwi-f" data-f="cfTags" value="${esc(cfTags.join(', '))}">`)}
                 <label class="acwi-check"><input type="checkbox" class="acwi-f" data-f="cfExclude" ${cfExclude ? 'checked' : ''}> 排除（绑定名单之外才触发）</label>
-                <div class="acwi-field"><small>筛选生成触发器</small>
-                    <div class="acwi-checks">
-                    ${TRIGGERS.map(([v, l]) => `<label class="acwi-check"><input type="checkbox" class="acwi-trg" value="${v}" ${(entry.triggers ?? []).includes(v) ? 'checked' : ''}> ${l}</label>`).join('')}
-                    </div>
                 </div>
             </div>
         </div>
@@ -645,23 +640,6 @@ export function initWorldbookUi({ isEnabled }) {
         body.addEventListener('input', onField);
         body.addEventListener('change', onField);
 
-        // 生成触发器勾选：只增删这一项，保留 triggers 里不认识的旧值，别整表覆盖丢数据
-        body.querySelectorAll('.acwi-trg').forEach(cb => cb.addEventListener('change', () => {
-            const next = new Set(Array.isArray(entry.triggers) ? entry.triggers : []);
-            if (cb.checked) next.add(cb.value); else next.delete(cb.value);
-            entry.triggers = [...next];
-            scheduleSave();
-        }));
-
-        // 触发方式分段钮
-        body.querySelector('.acwi-seg').addEventListener('click', (e) => {
-            const btn = e.target.closest('button[data-state]');
-            if (!btn) return;
-            setState(entry, btn.dataset.state);
-            body.querySelectorAll('.acwi-seg button').forEach(b => b.classList.toggle('is-active', b.dataset.state === btn.dataset.state));
-            refreshCard(entry.uid);
-            scheduleSave();
-        });
 
         // 折叠开关（纯本地显隐）
         const fold = body.querySelector('.acwi-fold');

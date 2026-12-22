@@ -129,39 +129,17 @@ function normalizeColors(raw) {
     return v;
 }
 
-const isSet = (sc) => sc && typeof sc === 'object'
-    && ((sc.day && typeof sc.day === 'object') || (sc.night && typeof sc.night === 'object'));
-
-/** 归一化一套方案，兼容两种旧形状：
- * 新形状：共享字段在顶层、day/night 只有颜色；
- * variant 形状（短暂存在过）：day/night 各是全字段 variant、顶层无共享字段
- *   -> 共享字段取 day 的，颜色各取各的。 */
 function normalizeScheme(sc) {
-    const day = (sc.day && typeof sc.day === 'object') ? sc.day : sc.night;
-    const night = (sc.night && typeof sc.night === 'object') ? sc.night : sc.day;
-    const sharedRaw = { ...pick(day, SHARED_KEYS), ...pick(sc, SHARED_KEYS) };
     return {
         id: sc.id || newId('scheme'),
         name: sc.name || '方案',
-        ...normalizeShared(sharedRaw),
-        day: normalizeColors(day),
-        night: normalizeColors(night),
+        ...normalizeShared(sc),
+        day: normalizeColors(sc.day),
+        night: normalizeColors(sc.night),
     };
 }
 
-/** 旧扁平方案（全字段）拆成共享 + 颜色。 */
-const splitFlat = (raw) => ({
-    shared: normalizeShared(raw),
-    colors: normalizeColors(raw),
-});
-
-/**
- * 补齐缺失字段（旧数据/导入备份都过一遍）。
- * 迁移：(a) variant 形状见 normalizeScheme；
- * (b) 更旧的扁平形状：日间/夜间各存一个方案（daySchemeId/nightSchemeId），
- * 两者不同且都存在 -> 合并成一套（共享取日间方案、颜色各取各的），
- * current 指向合并套；其余扁平方案各自成套（日夜颜色相同）。
- */
+/** 补齐缺失字段（导入备份也过一遍）。 */
 export function normalizeSettings(raw) {
     const base = defaultSettings();
     if (!raw || typeof raw !== 'object') return base;
@@ -170,30 +148,7 @@ export function normalizeSettings(raw) {
     delete s.followTheme; delete s.themeBindings;
     if (!Array.isArray(s.schemes) || !s.schemes.length) s.schemes = base.schemes;
 
-    const sets = s.schemes.filter(isSet).map(normalizeScheme);
-    const flat = s.schemes.filter((sc) => !isSet(sc)).map((sc) => ({
-        id: sc?.id || newId('scheme'), name: sc?.name || '方案', ...splitFlat(sc),
-    }));
-    const migrated = [];
-    if (flat.length) {
-        const dayOld = flat.find((f) => f.id === raw.daySchemeId);
-        const nightOld = flat.find((f) => f.id === raw.nightSchemeId);
-        if (dayOld && nightOld && dayOld.id !== nightOld.id) {
-            const name = (dayOld.name === '日间方案' && nightOld.name === '夜间方案')
-                ? '默认方案' : dayOld.name;
-            migrated.push({ id: dayOld.id, name, ...dayOld.shared, day: dayOld.colors, night: nightOld.colors });
-            for (const f of flat) {
-                if (f.id === dayOld.id || f.id === nightOld.id) continue;
-                migrated.push({ id: f.id, name: f.name, ...f.shared, day: f.colors, night: { ...f.colors } });
-            }
-            s.currentSchemeId = dayOld.id;
-        } else {
-            for (const f of flat) {
-                migrated.push({ id: f.id, name: f.name, ...f.shared, day: f.colors, night: { ...f.colors } });
-            }
-        }
-    }
-    s.schemes = [...migrated, ...sets];
+    s.schemes = s.schemes.filter((sc) => sc && typeof sc === 'object').map(normalizeScheme);
     if (!s.schemes.length) s.schemes = base.schemes;
     const ids = new Set(s.schemes.map((sc) => sc.id));
     if (!ids.has(s.currentSchemeId)) s.currentSchemeId = s.schemes[0].id;
@@ -456,7 +411,7 @@ export function exportBackup(settings) {
     return {
         app: 'AppleCore',
         kind: 'typography-backup',
-        version: 3, // v3: 日夜只存颜色、其余共享；v1/v2 旧备份导入时自动迁移
+        version: 3, // v3: 日夜只存颜色、其余共享
         exportedAt: new Date().toISOString(),
         typography: JSON.parse(JSON.stringify(settings)),
     };

@@ -31,7 +31,7 @@ function moduleHtml(module, settings) {
         </div>`;
 }
 
-export async function initPanel({ modules, settings, apply, onModuleToggle }) {
+export async function initPanel({ modules, settings, save, onModuleToggle }) {
     const template = await fetch(new URL('../../settings.html', import.meta.url)).then((r) => r.text());
     const root = document.createElement('div');
     root.id = 'applecore_settings';
@@ -149,13 +149,13 @@ export async function initPanel({ modules, settings, apply, onModuleToggle }) {
         if (input.classList.contains('applecore_module_toggle')) {
             settings.enabled[module.id] = input.checked;
             wrap.classList.toggle('applecore_module_off', !input.checked);
-            // 生命周期：关掉 → destroy()，打开 → init(ctx)。css 注入仍由 apply() 负责
+            // 生命周期：关掉 → 清理函数，打开 → init(ctx)
             onModuleToggle?.(module, input.checked);
         } else {
             const key = input.name.slice(module.id.length + 1);
             settings.options[module.id] ??= {};
             settings.options[module.id][key] = input.type === 'checkbox' ? input.checked : input.value;
         }
-        apply();
+        save();
     });
 }

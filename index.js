@@ -1,4 +1,4 @@
-// AppleCore 扩展入口：加载设置 → 生成设置面板 → 按模块开关注入样式 + 启停模块生命周期
+// AppleCore 扩展入口：加载设置 → 生成设置面板 → 按模块开关启停模块生命周期
 import { extension_settings } from '../../../extensions.js';
 import { saveSettingsDebounced } from '../../../../script.js';
 import { MODULES } from './src/modules/index.js';
@@ -31,10 +31,8 @@ async function startModule(module) {
     const ctx = makeCtx(module);
     try {
         const returned = await module.init(ctx);
-        // init 可以返回一个清理函数；没返回时用模块自己的 destroy()
-        const teardown = typeof returned === 'function'
-            ? returned
-            : (typeof module.destroy === 'function' ? () => module.destroy() : null);
+        // init 可以返回一个清理函数，关闭模块时调用
+        const teardown = typeof returned === 'function' ? returned : null;
         running.set(module.id, { ctx, teardown });
     } catch (err) {
         console.error(`[AppleCore] 模块 ${module.id} 启动失败`, err);
@@ -60,26 +58,14 @@ export async function init() {
         for (const field of module.fields ?? []) settings.options[module.id][field.key] ??= field.default;
     }
 
-    // 所有启用模块的样式合并进一个 <style>，开关切换时整体重写
-    const style = document.createElement('style');
-    style.id = 'applecore_style';
-    document.head.append(style);
-    const apply = () => {
-        style.textContent = MODULES
-            .filter((m) => settings.enabled[m.id] && m.css)
-            .map((m) => m.css(settings.options[m.id]))
-            .join('\n');
-        saveSettingsDebounced();
-    };
 
     await initPanel({
         modules: MODULES,
         settings,
-        apply,
+        save: saveSettingsDebounced,
         onModuleToggle: (module, enabled) => { enabled ? startModule(module) : stopModule(module); },
     });
     panelRoot = document.getElementById('applecore_settings');
-    apply();
 
     // 面板建好后启动所有已启用且带生命周期的模块
     for (const module of MODULES) {

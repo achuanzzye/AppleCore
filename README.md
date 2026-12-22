@@ -24,7 +24,7 @@ settings.html         设置面板骨架
 style.css             设置面板样式 + 预设分组 / 正则分组样式
 src/core/*.js         面板渲染（顶部导航按分类切换）/ 共享小工具
 src/modules/index.js  模块注册表
-src/modules/*.js      各功能模块（薄壳：声明 + init/destroy）
+src/modules/*.js      各功能模块（薄壳：声明 + init）
 src/preset/*.js       预设分组（API 访问 / 数据 / 列表装饰 / 自动保存）
 src/regex/*.js        正则分组（三个作用域的数据通道 / 数据 / 列表装饰）
 src/editor/*.js       CodeMirror 编辑器接管（挂载 / 各处生命周期）
@@ -53,12 +53,10 @@ export default {
     fields: [                   // 可选项，类型为 checkbox / text / select
         { key: 'opt', label: '选项名', type: 'checkbox', default: true },
     ],
-    css: (options) => '…',      // 可选：返回样式文本，模块启用时才注入。纯样式小功能用它就够
     init(ctx) {                 // 可选：需要动 DOM / 绑事件的功能实现它
         // ……启动逻辑……
-        return () => { /* 清理函数（也可以不返回，改用下面的 destroy） */ };
+        return () => { /* 清理函数：模块被关掉时调用，须撤销 init 的全部痕迹（不删用户数据） */ };
     },
-    destroy() { /* 可选：模块被关掉时调用，须撤销 init 的全部痕迹（不删用户数据） */ },
 };
 ```
 
@@ -72,7 +70,7 @@ export default {
 | `ctx.root` | getter，设置面板根元素 `#applecore_settings` |
 | `ctx.saveSettings()` | 保存整个扩展设置（已防抖） |
 
-生命周期：面板建好后，已启用模块的 `init` 被调用；面板里关掉开关 → 清理函数/`destroy()`；重新打开 → 再次 `init`。`css()` 的注入与生命周期无关，仍由入口统一按开关合并。
+生命周期：面板建好后，已启用模块的 `init` 被调用；面板里关掉开关 → 清理函数；重新打开 → 再次 `init`。
 
 ## 预设分组
 
