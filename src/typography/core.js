@@ -395,7 +395,9 @@ export function buildCss(scheme, familyOf) {
     if (font) {
         // 正文字体：聊天正文/思维链容器 + 后代（主题皮肤常把字体写在行/p/span 上）
         const body = `#chat .mes ${MESSAGE_BOX}`;
-        add(`${body}${RANK}${TEXT}${ownFont}, ${body} ${RANK}${TEXT}${ownFont}`, `font-family: ${stack} !important;`);
+        // 照 PuppyType：设了引用字体时正文规则排除 q/.applecore-quote，引用规则才赢得了
+        const skipQuote = quoteFont ? ':not(:where(q, q *, .applecore-quote, .applecore-quote *))' : '';
+        add(`${body}${RANK}${TEXT}${ownFont}, ${body} ${RANK}${TEXT}${ownFont}${skipQuote}`, `font-family: ${stack} !important;`);
     }
 
     // 排版（readingRules）：行高罩容器与 p；段距用 p+p 相邻边距；字距罩容器与 p
