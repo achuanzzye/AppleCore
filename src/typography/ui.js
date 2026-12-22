@@ -125,6 +125,16 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
             p.style.marginBottom = `${sc.paraSpacing}em`;
             p.style.textIndent = `${sc.indent}em`;
         });
+        // 代码块样式照聊天里主题的实际样式克隆（主题规则常限定 #chat，预览在设置面板里吃不到）
+        const srcCode = document.querySelector('#chat .mes_text code');
+        if (srcCode) {
+            const cs = getComputedStyle(srcCode);
+            box.querySelectorAll('code').forEach((c) => {
+                for (const prop of ['fontFamily','fontSize','color','backgroundColor','backgroundImage','border','borderRadius','padding','boxShadow']) {
+                    c.style[prop] = cs[prop];
+                }
+            });
+        }
         const q = box.querySelector('.applecore-quote');
         if (q) {
             q.style.cssText = '';
