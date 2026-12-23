@@ -84,9 +84,20 @@ export function initRegexLists({ adapters }) {
             scope.adapter.saveScripts(scope.adapter.getScripts());
         }
     };
-    const afterMutation = (scope) => { syncApiOrder(scope); scope.state.save(); syncLabelsNow(scope); decorate(scope); };
-    const afterSilentChange = (scope) => { scope.state.save(); syncLabelsNow(scope); decorate(scope); };
+    // 身份已变但 state 还没重载（切预设/切角色瞬态）时，收尾三件套一律
+    // 不落盘、不改脚本（遮罩/标签都是旧身份的），只交给 decorate 去
+    // 推迟或重载——否则旧分组会被写进新预设（Ziv 旧空组残留，2026-12-23）。
+    const identityStale = (scope) => scope.state.identity !== scope.adapter.identity();
+    const afterMutation = (scope) => {
+        if (identityStale(scope)) { decorate(scope); return; }
+        syncApiOrder(scope); scope.state.save(); syncLabelsNow(scope); decorate(scope);
+    };
+    const afterSilentChange = (scope) => {
+        if (identityStale(scope)) { decorate(scope); return; }
+        scope.state.save(); syncLabelsNow(scope); decorate(scope);
+    };
     const afterPositionChange = (scope) => {
+        if (identityStale(scope)) { decorate(scope); return; }
         const list = $list(scope);
         if (list) scope.state.recomputeFromSegments(readSegments(list));
         afterMutation(scope);
@@ -94,11 +105,51 @@ export function initRegexLists({ adapters }) {
 
     // ---------- 加载与归位 ----------
 
+    /**
+     * 身份变了就按新身份重载。预设 scope 的切换瞬态（下拉框已是新名、
+     * settings 数据还是旧预设的）由 decorate 的 settled 门控挡在加载
+     * 之前：瞬态里加载会把旧分组绑到新身份上，之后身份不再变化、
+     * 永远不会重载，旧组就以空组残留在新预设列表底部。
+     */
     function ensureLoaded(scope) {
-        if (scope.state.identity !== scope.adapter.identity()) {
-            scope.state.load(currentOrderIds(scope));
-            scope.state.normalizedOnce = false;
-        }
+        if (!identityStale(scope)) return;
+        scope.state.load(currentOrderIds(scope));
+        scope.state.normalizedOnce = false;
+        scope.labelSig = null;
+    }
+
+    /**
+     * 重叠守卫（预设分组 firstEnableNormalise 同款判断）：state 里的成员
+     * id 与当前脚本几乎对不上、却挂着分组 = 这份 state 是上一个预设的
+     * （瞬态里被绑错身份，或 settled 判定在 TT 上没生效）。按当前身份
+     * 重载一次纠正；重载后还是对不上说明当前预设存的真就是这份数据
+     * （成员被外部删光的合法空组等），签名记住不再重复重载，交给
+     * normalize 清理失效归属、空组保留。
+     */
+    function reloadIfForeignState(scope) {
+        const keys = Object.keys(scope.state.scripts);
+        if (!scope.state.groups.length || !keys.length) return;
+        const ids = currentOrderIds(scope);
+        if (!ids.length) return;
+        const idSet = new Set(ids);
+        const hits = keys.filter(id => idSet.has(id)).length;
+        if (hits / keys.length >= 0.5) return;
+        const sig = `${scope.state.identity}|${ids.join(',')}`;
+        if (scope.mismatchSig === sig) return;
+        scope.mismatchSig = sig;
+        scope.state.load(ids);
+        scope.state.normalizedOnce = false;
+        scope.labelSig = null;
+    }
+
+    /** 移除不属于当前 state 的分组头（切预设后旧头残留），返回现存头映射。 */
+    function pruneStaleHeaders(scope, list) {
+        const headerEls = new Map();
+        list.querySelectorAll(`.${HEADER_CLASS}`).forEach(el => {
+            if (scope.state.groupById(el.dataset.groupId)) headerEls.set(el.dataset.groupId, el);
+            else el.remove();
+        });
+        return headerEls;
     }
 
     /**
@@ -309,7 +360,30 @@ export function initRegexLists({ adapters }) {
         if (!list || destroyed || scope.decorating) return;
         scope.decorating = true;
         try {
+            // 切换瞬态（身份已新、settings 还是旧数据）整轮推迟：不加载、
+            // 不认领标签、不落遮罩，免得旧 state 动到旧脚本的标签字段。
+            // 3 秒还没 settled 就放行（判定与 TT 内部不符时不至于永久不装饰），
+            // 写入仍被 adapter 守卫挡着，重叠守卫负责事后纠正。
+            if (scope.adapter.settled && !scope.adapter.settled()) {
+                const now = Date.now();
+                if (!scope.settleDeadline) scope.settleDeadline = now + 3000;
+                if (now < scope.settleDeadline) {
+                    if (!scope.settleTimer) {
+                        scope.settleTimer = setTimeout(() => {
+                            scope.settleTimer = null;
+                            decorate(scope);
+                        }, 120);
+                    }
+                    return;
+                }
+            } else {
+                scope.settleDeadline = 0;
+            }
             ensureLoaded(scope);
+            reloadIfForeignState(scope);
+            // 旧分组头先清掉再说：哪怕下面因原生重渲染中间态提前返回，
+            // 上一个预设的头也不会残留在列表底部。
+            const headerEls = pruneStaleHeaders(scope, list);
             // ST 正在重渲染这个列表的中间态（loadRegexScripts 先同步清空、await 模板、
             // 再贴行）：数据里有脚本但 DOM 一行都没有时先别装饰——把分组头插进空列表，
             // 等原生行落地后会被顶成乱序。行一落地观察者会立刻再跑一轮，那时再装饰。
@@ -353,11 +427,6 @@ export function initRegexLists({ adapters }) {
             }
             ensureNewGroupButton(scope);
 
-            const headerEls = new Map();
-            list.querySelectorAll(`.${HEADER_CLASS}`).forEach(el => {
-                if (scope.state.groupById(el.dataset.groupId)) headerEls.set(el.dataset.groupId, el);
-                else el.remove();
-            });
             const items = new Map([...list.querySelectorAll('.regex-script-label[id]')].map(el => [el.id, el]));
             const resolveAnchor = (beforeKey) => {
                 if (!beforeKey) return null;
@@ -831,6 +900,10 @@ export function initRegexLists({ adapters }) {
         const block = document.getElementById(scope.blockId);
         if (block && !block.querySelector('.applecore-group-new')) return true;
         if (scope.state.identity !== scope.adapter.identity()) return true;
+        // 残留的旧分组头（不属于当前 state）也要触发装饰清理，哪怕行都已装饰过
+        for (const el of list.querySelectorAll(`.${HEADER_CLASS}`)) {
+            if (!scope.state.groupById(el.dataset.groupId)) return true;
+        }
         if (scope.state.groups.length && !list.querySelector(`.${HEADER_CLASS}`)) return true;
         return !!list.querySelector('.regex-script-label[id]:not(.applecore-decorated)');
     }
@@ -884,6 +957,7 @@ export function initRegexLists({ adapters }) {
             groupDrag = null;
         }
         for (const scope of scopes) {
+            if (scope.settleTimer) { clearTimeout(scope.settleTimer); scope.settleTimer = null; }
             if (scope.gripListEl) {
                 scope.gripListEl.removeEventListener('pointerdown', onGripPointerDown, true);
                 scope.gripListEl.removeEventListener('touchstart', onGripTouchStart, true);

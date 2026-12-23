@@ -80,6 +80,48 @@ function writePresetField(path, value) {
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
 /**
+ * 预设切换瞬态检测（2026-12-23 Ziv 实测：切到小冰块后上一个预设的空组
+ * 残留在列表底部）。ST 的时序是：下拉框先变成新预设名（identity 立刻是
+ * 新的），但 live settings.extensions 还是旧预设的，要等预设应用的异步
+ * 流程跑完才换成新预设的 extensions。readPresetExtensionField 读的是
+ * settings（旧数据），writePresetExtensionField 却按下拉框的新名字写进
+ * 新预设对象——瞬态里加载会把旧分组绑到新身份上，保存更会把旧分组
+ * 直接写进新预设。判定方法：settings 里的正则/分组数据与「按名字取的
+ * 预设对象」里的不一致 = 还没应用完。拿不到预设对象（TT 内部结构不同）
+ * 时返回 true 不拦截，靠 list.js 的重叠守卫兜底。
+ */
+function presetDataSettled() {
+    try {
+        const pm = getPresetManager();
+        const name = getPresetIdentity().name;
+        if (!pm || !name || typeof pm.getCompletionPresetByName !== 'function') return true;
+        const byName = pm.getCompletionPresetByName(name);
+        if (!byName) return true;
+        const settingsExt = readPresetField('');
+        if (!settingsExt || typeof settingsExt !== 'object') return true;
+        const fingerprint = (ext) => JSON.stringify([
+            (Array.isArray(ext?.regex_scripts) ? ext.regex_scripts : []).map(s => s?.id ?? null),
+            ext?.applecore?.regexGroups ?? null,
+            ext?.baibaiToolkit?.regexGroups ?? null,
+        ]);
+        return fingerprint(settingsExt) === fingerprint(byName.extensions ?? {});
+    } catch {
+        return true;
+    }
+}
+
+// 写入守卫带时间窗：瞬态应用通常远小于 3 秒，窗内拒绝写入防污染；
+// 超过 3 秒还不一致更可能是两边数据合法分叉（如柏宝箱只写了 settings
+// 一侧），不能永久堵死分组保存，放行并靠 list.js 重叠守卫兜底。
+let unsettledSince = 0;
+function presetWriteSettled() {
+    if (presetDataSettled()) { unsettledSince = 0; return true; }
+    const now = Date.now();
+    if (!unsettledSince) unsettledSince = now;
+    return now - unsettledSince >= 3000;
+}
+
+/**
  * 每个 scope 一个 adapter：
  *   getScripts()    → 当前脚本数组（活引用优先；拿不到返回 []）
  *   saveScripts(a)  → 把数组按给定顺序落盘（走 ST 自己的通道）
@@ -134,11 +176,16 @@ export function makeAdapters(ourStore) {
 
         preset: {
             identity: () => getPresetIdentity().key,
+            // 切换瞬态（身份已是新预设、settings 还是旧数据）时为 false，
+            // 上层据此推迟加载/装饰；本层写入也一律拒绝，绝不把旧预设的
+            // 分组/标签/遮罩写进新预设（见 presetDataSettled 注释）。
+            settled: presetDataSettled,
             getScripts() {
                 const arr = readPresetField('regex_scripts');
                 return Array.isArray(arr) ? arr : [];
             },
             saveScripts(arr) {
+                if (!presetWriteSettled()) return false;
                 return writePresetField('regex_scripts', arr);
             },
             readMeta() {
@@ -153,12 +200,14 @@ export function makeAdapters(ourStore) {
                 return { ours: undefined, baibai: baibaiScopeState(getPresetIdentity().key) };
             },
             saveMeta(meta) {
+                if (!presetWriteSettled()) return; // 瞬态拒绝写入，也不退 settings 兜底（那会按新身份存旧数据）
                 if (!writePresetField('applecore.regexGroups', clone(meta))) {
                     // 预设管理器够不到：退到扩展设置按预设身份存（不随预设导出，但功能不中断）
                     settingsMeta.write(getPresetIdentity().key, meta);
                 }
             },
             clearBaibai() {
+                if (!presetWriteSettled()) return; // 瞬态里 getSelectedPreset 还是旧预设，别误删它的柏宝箱数据
                 // 只删预设里 baibaiToolkit.regexGroups 这一个叶子，其他键不动；
                 // writePresetExtensionField 只能写不能删，删除靠直接改预设活对象——拿不到就跳过，
                 // 反正我们的键一旦写下，readMeta 永远先认我们的，残留不会再被采纳。

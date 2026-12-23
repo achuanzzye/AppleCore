@@ -72,6 +72,10 @@ export class RegexGroupState {
     }
 
     save() {
+        // 身份已变（切预设/切角色）但 state 还没按新身份重载时绝不落盘：
+        // adapter.saveMeta 按当前身份写，会把上一个预设/角色的分组写进
+        // 新的里面（2026-12-23 Ziv 切预设后旧空组残留即此路）。
+        if (this.identity !== this.adapter.identity()) return;
         this.adapter.saveMeta({ groups: this.groups, scripts: this.scripts });
     }
 
