@@ -168,6 +168,41 @@
     flex: none !important;
 }
 
+/* 第二轮（2026-12-23）：预设名改短后右边仍裁 ~15px——撑宽的不是预设名，
+   是提示词区自己的祖先链。#completion_prompt_manager 的祖先依次是
+   .range-block > #openai_settings > #advanced-ai-config-block >
+   #ai_response_configuration（flex）> .scrollableInner；flex 子项默认
+   min-width:auto，内容里 footer 的提示词下拉框
+   （#completion_prompt_manager_footer_append_prompt，选项是全部提示词名，
+   长名一大堆）min-content 把整条链撑得比面板宽，列表 width:100% 只是
+   100% 的过宽父级。把整条链和提示词区内部容器都钉回面板宽度，
+   footer 下拉框只许在自己份额里截断、图标不许被挤。 */
+#left-nav-panel:has(#completion_prompt_manager_list.applecore-groups-on) .scrollableInner,
+#left-nav-panel:has(#completion_prompt_manager_list.applecore-groups-on) #ai_response_configuration,
+#left-nav-panel:has(#completion_prompt_manager_list.applecore-groups-on) #advanced-ai-config-block,
+#left-nav-panel:has(#completion_prompt_manager_list.applecore-groups-on) #openai_settings,
+#left-nav-panel:has(#completion_prompt_manager_list.applecore-groups-on) #completion_prompt_manager,
+#left-nav-panel:has(#completion_prompt_manager_list.applecore-groups-on) #completion_prompt_manager > .range-block,
+#left-nav-panel:has(#completion_prompt_manager_list.applecore-groups-on) .completion_prompt_manager_header,
+#left-nav-panel:has(#completion_prompt_manager_list.applecore-groups-on) .completion_prompt_manager_footer {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+}
+#left-nav-panel:has(#completion_prompt_manager_list.applecore-groups-on) #completion_prompt_manager_footer_append_prompt {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+#left-nav-panel:has(#completion_prompt_manager_list.applecore-groups-on) .completion_prompt_manager_footer > a,
+#left-nav-panel:has(#completion_prompt_manager_list.applecore-groups-on) .completion_prompt_manager_footer > .menu_button {
+    flex: none !important;
+}
+
 /* 预设分组：分组头行（插在原生条目列表里的 <li>）。
    有些主题会把列表里每个 <li> 都套成卡片（换行、子元素各占一行），
    所以这里用 !important 把头钉成一整行：[拖柄][箭头][名字][条数][动作簇]，怎么都散不开。 */
