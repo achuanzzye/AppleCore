@@ -12,7 +12,6 @@ export const DECORATIONS = [
     { id: 'tape', label: '撕纸胶带' },
     { id: 'pencil', label: '铅笔划线' },
     { id: 'watercolor', label: '水彩笔刷' },
-    { id: 'inkfade', label: '渐淡墨带' },
     { id: 'highlighter', label: '半高荧光笔' },
     { id: 'doublefade', label: '两端渐隐线' },
 ];
@@ -196,12 +195,12 @@ const clampNum = (v, min, max, fallback) => {
 const safeColor = (v, fallback) => (/^#[0-9a-fA-F]{3,8}$/.test(String(v ?? '')) ? String(v) : fallback);
 
 /** 装饰间距模式（照 PuppyType spacingMode）：决定显示哪组调整滑杆。
- * frame=上下/左右留白（tape/annotation）；wash=底纹下移（watercolor/inkfade/highlighter）；
+ * frame=上下/左右留白（tape/annotation）；wash=底纹下移（watercolor/highlighter）；
  * line=线条距文字（dashed/pencil/doublefade）；none=无。 */
 export function decorSpacingMode(id) {
     if (['tape', 'annotation'].includes(id)) return 'frame';
     if (id === 'none') return 'none';
-    if (['highlighter', 'inkfade', 'watercolor'].includes(id)) return 'wash';
+    if (['highlighter', 'watercolor'].includes(id)) return 'wash';
     return 'line';
 }
 
@@ -265,9 +264,6 @@ function decorationBody(id, opts) {
         }
         case 'watercolor':
             strip(svg(240, 24, `<path fill="${hex}" opacity=".36" stroke="none" d="M1 8Q24 2 62 6T161 5L235 3L230 8L240 10L232 19Q190 15 132 21L5 20L12 17L0 14Z"/><path opacity=".44" d="M9 15Q81 8 231 12M28 19Q130 15 212 17"/>`), `calc(.64em + ${t})`);
-            break;
-        case 'inkfade':
-            strip(`linear-gradient(0deg, ${ink}, transparent 95%)`, `calc(.2em + ${thickness * 5}px)`);
             break;
         case 'highlighter':
             strip(`linear-gradient(${rgba(hex, alpha * 0.55)}, ${rgba(hex, alpha * 0.55)})`, `calc(.1em + ${thickness * 4}px)`);
