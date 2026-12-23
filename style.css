@@ -347,6 +347,9 @@
 #completion_prompt_manager_list.applecore-groups-on li.completion_prompt_manager_prompt > .completion_prompt_manager_prompt_name {
     grid-column: 2 !important;
     min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
 }
 #completion_prompt_manager_list.applecore-groups-on li.completion_prompt_manager_prompt > .prompt_manager_prompt_tokens {
     grid-column: 4 !important;
