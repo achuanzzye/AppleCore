@@ -12,7 +12,7 @@ const PAIRS = [
     ['「', '」'], ['『', '』'], ['“', '”'], ['‘', '’'], ['《', '》'],
 ];
 const MAX_QUOTE_LEN = 600;
-const SKIP_SELECTOR = 'code, pre, blockquote, textarea, script, style, .applecore-quote';
+const SKIP_SELECTOR = 'code, pre, blockquote, textarea, script, style, q, .applecore-quote';
 
 function findQuotes(text) {
     const ranges = [];
