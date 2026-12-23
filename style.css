@@ -134,6 +134,40 @@
     cursor: pointer;
 }
 
+/* 预设分组：列表本体钉死在面板宽度内。主题常给 <ul>/<li> width:100% 却不带
+   border-box，内边距+边框就把行撑出面板一截，右边图标被裁掉点不到
+   （2026-12-23 实测，换主题也一样）；展开成员行后长名字还会把列表继续撑宽。
+   特异性拉满同折叠隐藏那条，压过主题的宽度规则。 */
+#top-settings-holder #left-nav-panel #completion_prompt_manager #completion_prompt_manager_list.applecore-groups-on {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+}
+
+/* 预设名行同理：原生 <select> 的 min-width:auto 按最长选项算，长预设名
+   会把整行（连同下面列表的容器）撑出面板，右边图标被裁、列表也跟着偏
+   （2026-12-23 实测：只有长名字预设出问题）。名字行不在列表 <ul> 里，
+   用 :has() 把作用域限定在分组模块启用时；select 只许在自己份额里截断，
+   右边动作图标不许被挤。 */
+#left-nav-panel:has(#completion_prompt_manager_list.applecore-groups-on) #openai_api-presets .flex-container.flexNoGap {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+}
+#left-nav-panel:has(#completion_prompt_manager_list.applecore-groups-on) #settings_preset_openai {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+#left-nav-panel:has(#completion_prompt_manager_list.applecore-groups-on) #settings_preset_openai + .flex-container {
+    flex: none !important;
+}
+
 /* 预设分组：分组头行（插在原生条目列表里的 <li>）。
    有些主题会把列表里每个 <li> 都套成卡片（换行、子元素各占一行），
    所以这里用 !important 把头钉成一整行：[拖柄][箭头][名字][条数][动作簇]，怎么都散不开。 */
@@ -335,6 +369,10 @@
 #top-settings-holder #left-nav-panel #completion_prompt_manager #completion_prompt_manager_list.applecore-groups-on li.completion_prompt_manager_prompt:not(.applecore-member-collapsed) {
     display: grid !important;
     grid-template-columns: 2.4em minmax(0, 1fr) auto 0px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important; /* width:100% 不带 border-box 时内边距会把行撑出面板、裁掉右边图标 */
     padding-right: 8px !important; /* 和分组头的右内边距一致，两类行的右列才能对齐 */
 }
 /* 列位按类名钉死，不靠子元素顺序：原版酒馆的条目模板只有三列
@@ -347,6 +385,16 @@
 #completion_prompt_manager_list.applecore-groups-on li.completion_prompt_manager_prompt > .completion_prompt_manager_prompt_name {
     grid-column: 2 !important;
     min-width: 0 !important;
+    max-width: 100% !important;
+    overflow: hidden !important; /* 长名字只许在自己列里截断，不许把整行撑宽裁掉右边操作簇 */
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+#completion_prompt_manager_list.applecore-groups-on li.completion_prompt_manager_prompt > .completion_prompt_manager_prompt_name > * {
+    max-width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
 }
 #completion_prompt_manager_list.applecore-groups-on li.completion_prompt_manager_prompt > .prompt_manager_prompt_tokens {
     grid-column: 4 !important;
@@ -355,6 +403,8 @@
    钉成靠右收拢，和 TT 里一致 */
 #completion_prompt_manager_list.applecore-groups-on .prompt_manager_prompt_controls {
     justify-content: flex-end !important;
+    flex: none !important; /* 操作簇不许被挤压，宽度全从名字列里扣 */
+    min-width: 0 !important;
 }
 
 /* 预设分组：整个条目列表的折叠（表头行右边的折叠钮）——只剩表头一行，
@@ -376,6 +426,10 @@
 #completion_prompt_manager_list.applecore-groups-on .completion_prompt_manager_list_head {
     display: flex !important;
     align-items: center;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
     padding-top: 6px !important;
     padding-bottom: 6px !important;
     margin-top: 0 !important;
