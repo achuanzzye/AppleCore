@@ -199,13 +199,14 @@
 }
 #completion_prompt_manager_list li.applecore-group-header .applecore-group-name {
     flex: 1 1 auto !important;
-    min-width: 0;
+    min-width: 0 !important;
+    max-width: 100% !important;
     text-align: left !important;
     font-weight: bold;
     cursor: pointer;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
 }
 #completion_prompt_manager_list .applecore-group-name-edit {
     width: 100%;
@@ -544,13 +545,14 @@
 }
 .applecore-regex-list .applecore-group-header .applecore-group-name {
     flex: 1 1 auto !important;
-    min-width: 0;
+    min-width: 0 !important;
+    max-width: 100% !important;
     text-align: left !important;
     font-weight: bold;
     cursor: pointer;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
 }
 .applecore-regex-list .applecore-group-name-edit {
     width: 100%;
