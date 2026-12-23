@@ -81,7 +81,7 @@ export function createQuoteWrapper() {
 
     const schedule = () => {
         if (timer) return;
-        timer = setTimeout(flush, 300);
+        timer = setTimeout(flush, 50);
     };
 
     function flush() {
