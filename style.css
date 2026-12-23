@@ -335,6 +335,8 @@
 #top-settings-holder #left-nav-panel #completion_prompt_manager #completion_prompt_manager_list.applecore-groups-on li.completion_prompt_manager_prompt:not(.applecore-member-collapsed) {
     display: grid !important;
     grid-template-columns: 2.4em minmax(0, 1fr) auto 0px !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
     padding-right: 8px !important; /* 和分组头的右内边距一致，两类行的右列才能对齐 */
 }
 /* 列位按类名钉死，不靠子元素顺序：原版酒馆的条目模板只有三列
