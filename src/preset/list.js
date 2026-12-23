@@ -50,7 +50,8 @@ function syncApiOrder(state) {
     if (!list || !order) return;
     const ids = readSegments(list).filter(s => s.type === 'prompt').map(s => s.promptId);
     const byId = new Map(order.map(e => [e.identifier, e]));
-    if (ids.length === order.length && ids.every(id => byId.has(id))) {
+    // 重复 identifier 时按 id 对应会压掉一个条目，宁可不按 DOM 重排数据。
+    if (ids.length === order.length && new Set(ids).size === ids.length && ids.every(id => byId.has(id))) {
         order.splice(0, order.length, ...ids.map(id => byId.get(id)));
         savePromptOrder();
     }
@@ -141,18 +142,23 @@ export function initList({ state, autosave }) {
             if (hits / ids.length < 0.5) return;
         }
         state.normalizedOnce = true;
-        const wanted = state.segmentNormalizedOrder(ids);
+        // 下标按对象身份走：重复 identifier 时按 id 重排会把两个同 id 条目
+        // 压成同一个对象、丢掉另一个（正则分组小冰块预设同类问题）。
+        const wanted = state.segmentNormalizedIndices(ids);
         if (!wanted) return;
         const order = getPromptOrder();
         const list = $list();
+        // 下标是按带 identifier 的条目算的；对不齐时整轮跳过，别只搬 DOM
+        if (order?.length && wanted.length !== order.length) return;
         if (order) {
-            const byId = new Map(order.map(e => [e.identifier, e]));
-            order.splice(0, order.length, ...wanted.map(id => byId.get(id)));
+            order.splice(0, order.length, ...wanted.map(i => order[i]));
             savePromptOrder();
         }
         if (list) {
-            const nodes = new Map([...list.querySelectorAll('li[data-pm-identifier]')].map(li => [li.dataset.pmIdentifier, li]));
-            for (const id of wanted) { const li = nodes.get(id); if (li) list.append(li); }
+            const rows = [...list.querySelectorAll('li[data-pm-identifier]')];
+            if (rows.length === wanted.length) {
+                for (const i of wanted) list.append(rows[i]);
+            }
         }
     }
 

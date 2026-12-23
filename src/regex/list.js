@@ -67,7 +67,9 @@ export function initRegexLists({ adapters }) {
         const ids = readSegments(list).filter(s => s.type === 'script').map(s => s.scriptId);
         const byId = new Map(scripts.map(s => [s.id, s]));
         let arr = scripts;
-        if (ids.length === scripts.length && ids.every(id => byId.has(id))) {
+        // 重复 id 时按 id 对应会把两个同 id 脚本压成同一个对象、丢掉另一个，
+        // 宁可不按 DOM 重排数据（拖拽位置对重复 id 本来就分不清谁是谁）。
+        if (ids.length === scripts.length && new Set(ids).size === ids.length && ids.every(id => byId.has(id))) {
             arr = ids.map(id => byId.get(id));
         }
         const maskChanged = scope.state.applyMask(arr);
@@ -99,21 +101,27 @@ export function initRegexLists({ adapters }) {
         }
     }
 
-    /** 把数据数组与 DOM 行一起重排成 wanted 顺序（分段归位用）。 */
+    /**
+     * 把数据数组与 DOM 行一起重排成 wanted 下标顺序（分段归位用）。
+     * 下标按对象身份走：重复 id 的脚本各占一个下标，不会像按 id 重排那样
+     * 排不齐（旧实现直接跳过，成员与未分组交错的组就永远聚不成段，
+     * 折叠后组头底下还摊着未分组行，看着像没收进去——小冰块预设实测）。
+     * DOM 行与数据数组同序对应（ST 按数组顺序渲染），按下标搬行即可；
+     * 行数对不上（原生重渲染中间态）时只落数据，行等下一次原生渲染对齐。
+     */
     function applyOrder(scope, wanted) {
-        // 重复 id（预设作者复制脚本时常见）下按 id 重排永远排不齐，
-        // 每轮装饰都搬 DOM → 观察者无限循环卡死。直接跳过重排。
-        if (new Set(wanted).size !== wanted.length) return;
         const scripts = scope.adapter.getScripts();
-        if (new Set(scripts.map(s => s.id)).size !== scripts.length) return;
-        const byId = new Map(scripts.map(s => [s.id, s]));
-        if (scripts.length && wanted.every(id => byId.has(id))) {
-            scope.adapter.saveScripts(wanted.map(id => byId.get(id)));
+        // 下标是按带 id 的脚本算的；有脚本没 id 时下标与数组对不齐，整轮跳过
+        if (scripts.length && wanted.length !== scripts.length) return;
+        if (scripts.length) {
+            scope.adapter.saveScripts(wanted.map(i => scripts[i]));
         }
         const list = $list(scope);
         if (list) {
-            const nodes = new Map([...list.querySelectorAll('.regex-script-label[id]')].map(el => [el.id, el]));
-            for (const id of wanted) { const el = nodes.get(id); if (el) list.append(el); }
+            const rows = [...list.querySelectorAll('.regex-script-label[id]')];
+            if (rows.length === wanted.length) {
+                for (const i of wanted) list.append(rows[i]);
+            }
         }
     }
 
@@ -121,7 +129,7 @@ export function initRegexLists({ adapters }) {
     function firstEnableNormalise(scope) {
         if (scope.state.normalizedOnce) return;
         scope.state.normalizedOnce = true;
-        const wanted = scope.state.segmentNormalizedOrder(currentOrderIds(scope));
+        const wanted = scope.state.segmentNormalizedIndices(currentOrderIds(scope));
         if (wanted) applyOrder(scope, wanted);
     }
 
@@ -224,19 +232,21 @@ export function initRegexLists({ adapters }) {
      * innerHTML 重写和行重排，iOS 的重绘容易撕出一帧花屏（用户录屏实测）。
      * 状态本身仍由 state.setCollapsed 落盘，这里只负责把画面改到位。
      */
-    function applyCollapseDom(header, group) {
+    function applyCollapseDom(scope, header, group) {
         const chevron = header.querySelector('.applecore-group-chevron');
         if (chevron) {
             chevron.classList.toggle('fa-chevron-right', group.collapsed);
             chevron.classList.toggle('fa-chevron-down', !group.collapsed);
         }
         header.dataset.sig = ''; // 强制下一次 decorate 正常刷新这个头（签名缓存）
-        let el = header.nextElementSibling;
-        while (el && !el.classList.contains(HEADER_CLASS)) {
-            if (el.classList.contains('regex-script-label')) {
-                el.classList.toggle('applecore-member-collapsed', group.collapsed);
+        // 只动本组成员：成员与未分组行交错时（归位前的数据），把头到下一个头
+        // 之间的行全藏会误藏未分组行，下一轮 decorate 又放出来，画面闪一下。
+        const list = header.parentElement;
+        if (!list) return;
+        for (const row of list.querySelectorAll('.regex-script-label[id]')) {
+            if (scope.state.groupOf(row.id) === group.id) {
+                row.classList.toggle('applecore-member-collapsed', group.collapsed);
             }
-            el = el.nextElementSibling;
         }
     }
 
@@ -320,7 +330,7 @@ export function initRegexLists({ adapters }) {
             if (scope.labelSig !== labelSig) {
                 scope.labelSig = labelSig;
                 if (scope.state.adoptLabels(scope.adapter.getScripts())) {
-                    const wanted = scope.state.segmentNormalizedOrder(currentOrderIds(scope));
+                    const wanted = scope.state.segmentNormalizedIndices(currentOrderIds(scope));
                     if (wanted) applyOrder(scope, wanted);
                     // 认领改了归属，签名随之更新，避免下一轮重复走
                     scope.labelSig = JSON.stringify([
@@ -583,7 +593,7 @@ export function initRegexLists({ adapters }) {
             afterMutation(scope);
         } else if (e.target.closest('.applecore-group-chevron') || e.target.closest('.applecore-group-name')) {
             scope.state.setCollapsed(group.id, !group.collapsed);
-            applyCollapseDom(header, scope.state.groupById(group.id)); // 定点更新，不整表重装饰（见该函数注释）
+            applyCollapseDom(scope, header, scope.state.groupById(group.id)); // 定点更新，不整表重装饰（见该函数注释）
         } else if (e.target.closest('.applecore-group-rename')) {
             startInlineEdit(scope, header);
         } else if (e.target.closest('.applecore-group-delete')) {

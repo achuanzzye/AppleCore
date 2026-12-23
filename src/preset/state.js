@@ -290,11 +290,12 @@ export class GroupState {
     }
 
     /**
-     * 分段归位：返回一个新顺序（identifier 数组），让每组成员连续，
-     * 组的位置 = 它最早成员的位置，成员相对顺序不变，未分组条目原地。
-     * 顺序无需改动时返回 null。
+     * 分段归位：返回新顺序的下标数组，让每组成员连续，组的位置 = 它最早成员的
+     * 位置，成员相对顺序不变，未分组条目原地。顺序无需改动时返回 null。
+     * 用下标而不用 id：重复 id（预设作者复制条目时常见）下按 id 重排会把两个
+     * 同 id 条目压成同一个对象、丢掉另一个，下标按对象身份走则天然安全。
      */
-    segmentNormalizedOrder(orderIds) {
+    segmentNormalizedIndices(orderIds) {
         const firstIndex = new Map();
         orderIds.forEach((id, i) => {
             const gid = this.groupOf(id);
@@ -305,13 +306,13 @@ export class GroupState {
         const result = [];
         orderIds.forEach((id, i) => {
             const gid = this.groupOf(id);
-            if (!gid) { result.push(id); return; }
-            if (emitted.has(gid)) return; // 已随组首一起发出
-            if (firstIndex.get(gid) !== i) return; // 还没到组首位置，等组首时整组发出
+            if (!gid) { result.push(i); return; }
+            if (emitted.has(gid)) return;
+            if (firstIndex.get(gid) !== i) return;
             emitted.add(gid);
-            result.push(...orderIds.filter(x => this.groupOf(x) === gid));
+            orderIds.forEach((x, j) => { if (this.groupOf(x) === gid) result.push(j); });
         });
-        const same = result.length === orderIds.length && result.every((v, i) => v === orderIds[i]);
+        const same = result.every((v, i) => v === i);
         return same ? null : result;
     }
 }
