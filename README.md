@@ -146,9 +146,13 @@ export default {
 
 `script/AppleCore.json` 是酒馆助手脚本，与插件功能不重复：界面整理折叠（设置/预设参数/人设/角色页等处的折叠头与隐藏项）、隐藏原生「展开编辑器」按钮、选中文字助手的悬浮球接管、打字指示器，以及斜杠命令 `/bjq`（段落编辑器）`/zsq`（打字指示器开关）`/zj`（墨提斯之镜）`/refresh`（刷新界面）`/lsgb`（长按防选中开关）。装法见「安装」一节；脚本更新后点面板「安装配套脚本」再刷新即可。
 
+## 协议
+
+本项目以 AGPL-3.0 协议开源（全文见 [LICENSE](LICENSE)）。编辑器部分移植自 TauriTavern（AGPL-3.0），具体来源见 [NOTICE.md](NOTICE.md)。
+
 ## 参考项目
 
-以下项目只用于参考交互和界面设计，不复制代码：
+以下项目用于参考交互和界面设计（编辑器移植部分见 NOTICE.md）：
 
 - [ST-BaiBai-Tools](https://github.com/baibai-git/ST-BaiBai-Tools)：分组、世界书、楼层管理器的界面
 - [st-mate](https://github.com/ayan-atelier/st-mate)：接口页、角色详情页、世界书页的界面
