@@ -268,7 +268,7 @@ export function initCharDetail({ isEnabled }) {
     }
     function setSecMeta(head, n, folded) {
         const meta = head?.querySelector('.accd-sec-meta');
-        if (meta) meta.innerHTML = `共 ${n} 字 <i class="fa-solid fa-chevron-down ${folded ? 'is-fold' : ''}"></i>`;
+        if (meta) meta.innerHTML = `共 ${n} 字 <i class="inline-drawer-icon fa-solid fa-circle-chevron-down ${folded ? 'is-fold' : ''}"></i>`;
     }
     function applyDescFold(wrap) {
         wrap.classList.toggle('accd-desc-folded', descFold);
@@ -290,7 +290,7 @@ export function initCharDetail({ isEnabled }) {
             let head = wrap.querySelector(':scope > .accd-sec-head');
             if (!head) {
                 head = document.createElement('div');
-                head.className = 'accd-sec-head';
+                head.className = 'accd-sec-head inline-drawer-toggle inline-drawer-header';
                 head.innerHTML = secHeadHtml('角色设定描述');
                 head.addEventListener('click', () => { descFold = !descFold; applyDescFold(wrap); setSecMeta(head, document.getElementById('description_textarea')?.value.length || 0, descFold); });
                 wrap.insertBefore(head, wrap.firstChild);
@@ -305,7 +305,7 @@ export function initCharDetail({ isEnabled }) {
             let head = parent.querySelector(':scope > .accd-sec-head');
             if (!head) {
                 head = document.createElement('div');
-                head.className = 'accd-sec-head';
+                head.className = 'accd-sec-head inline-drawer-toggle inline-drawer-header';
                 head.innerHTML = secHeadHtml('开场白') + '<button type="button" class="accd-alt-greet">其他开场</button>';
                 head.addEventListener('click', () => { fmFold = !fmFold; applyFmFold(); setSecMeta(head, fmTa.value.length || 0, fmFold); });
                 head.querySelector('.accd-alt-greet').addEventListener('click', (e) => {

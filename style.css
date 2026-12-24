@@ -2341,13 +2341,10 @@ body.applecore-char-stage-on #rm_PinAndTabs {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 2px 6px;
-    font-weight: 700;
-    font-size: 1.02em;
-    color: var(--SmartThemeBodyColor);
     cursor: pointer;
     user-select: none;
     -webkit-user-select: none;
+    transform: translateZ(0);
 }
 .accd-sec-meta {
     font-weight: 400;
@@ -2357,10 +2354,10 @@ body.applecore-char-stage-on #rm_PinAndTabs {
     align-items: center;
     gap: 5px;
 }
-.accd-sec-meta .fa-chevron-down {
+.accd-sec-meta .inline-drawer-icon {
     transition: transform 140ms ease;
 }
-.accd-sec-meta .fa-chevron-down.is-fold {
+.accd-sec-meta .inline-drawer-icon.is-fold {
     transform: rotate(-90deg);
 }
 .accd-sec-head:has(.accd-alt-greet) { justify-content: flex-start; gap: 8px; }
