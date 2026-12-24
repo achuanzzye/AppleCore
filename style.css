@@ -2376,10 +2376,14 @@ body.applecore-char-stage-on #rm_PinAndTabs {
     min-height: 0 !important;
     height: auto !important;
     margin-bottom: 0 !important;
-    padding-bottom: 46px !important;
+    padding-bottom: 0 !important;
 }
 #descriptionWrapper.accd-desc-folded > *:not(.accd-sec-head) {
     display: none !important;
+}
+.accd-fm-folded, #descriptionWrapper.accd-desc-folded {
+    flex: 0 0 auto !important;
+    min-height: 0 !important;
 }
 .accd-fold-hidden {
     display: none !important;

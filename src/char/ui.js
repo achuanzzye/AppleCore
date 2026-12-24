@@ -282,6 +282,7 @@ export function initCharDetail({ isEnabled }) {
         if (!ta) return;
         const cm = ta.parentElement?.querySelector(':scope > .applecore-cm-editor');
         [ta, cm].forEach(el => el?.classList.toggle('accd-fold-hidden', fmFold));
+        document.getElementById('first_message_div')?.parentElement?.classList.toggle('accd-fm-folded', fmFold);
     }
     function ensureSections() {
         const wrap = document.getElementById('descriptionWrapper');
