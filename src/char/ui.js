@@ -310,7 +310,9 @@ export function initCharDetail({ isEnabled }) {
                 head.querySelector('.accd-alt-greet').addEventListener('click', (e) => {
                     e.stopPropagation();
                     // 原生「其他开场」按钮在被藏的 #first_message_div 里，转发点击开原生弹窗
-                    const native = fmHead.querySelector('button, input[type="button"], .menu_button, [id*="alternate"], [class*="alternate"]');
+                    const native = fmHead.querySelector('[id*="alternate"], [class*="alternate"]')
+                        || [...fmHead.querySelectorAll('button, input[type="button"], .menu_button')]
+                            .find(el => /其他|alternate|greeting/i.test(el.textContent || el.value || ''));
                     native?.click();
                 });
                 parent.insertBefore(head, fmHead);
