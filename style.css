@@ -2375,6 +2375,15 @@ body.applecore-char-stage-on #rm_PinAndTabs {
     font-weight: 400;
     cursor: pointer;
 }
+#descriptionWrapper.accd-desc-folded {
+    min-height: 0 !important;
+    height: auto !important;
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
+}
+#descriptionWrapper.accd-desc-folded > *:not(.accd-sec-head) {
+    display: none !important;
+}
 .accd-fold-hidden {
     display: none !important;
 }

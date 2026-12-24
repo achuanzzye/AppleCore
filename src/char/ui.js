@@ -271,6 +271,7 @@ export function initCharDetail({ isEnabled }) {
         if (meta) meta.innerHTML = `共 ${n} 字 <i class="fa-solid fa-chevron-down ${folded ? 'is-fold' : ''}"></i>`;
     }
     function applyDescFold(wrap) {
+        wrap.classList.toggle('accd-desc-folded', descFold);
         [...wrap.children].forEach(ch => {
             if (ch.classList.contains('accd-sec-head') || ch.id === 'description_div') return;
             ch.classList.toggle('accd-fold-hidden', descFold);
