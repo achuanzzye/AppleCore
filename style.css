@@ -2363,6 +2363,18 @@ body.applecore-char-stage-on #rm_PinAndTabs {
 .accd-sec-meta .fa-chevron-down.is-fold {
     transform: rotate(-90deg);
 }
+.accd-sec-head:has(.accd-alt-greet) { justify-content: flex-start; gap: 8px; }
+.accd-sec-head:has(.accd-alt-greet) .accd-sec-meta { margin-left: auto; }
+.accd-alt-greet {
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--SmartThemeBodyColor);
+    padding: 4px 12px;
+    font-size: 0.85em;
+    font-weight: 400;
+    cursor: pointer;
+}
 .accd-fold-hidden {
     display: none !important;
 }

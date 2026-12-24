@@ -305,8 +305,14 @@ export function initCharDetail({ isEnabled }) {
             if (!head) {
                 head = document.createElement('div');
                 head.className = 'accd-sec-head';
-                head.innerHTML = secHeadHtml('开场白');
+                head.innerHTML = secHeadHtml('开场白') + '<button type="button" class="accd-alt-greet">其他开场</button>';
                 head.addEventListener('click', () => { fmFold = !fmFold; applyFmFold(); setSecMeta(head, fmTa.value.length || 0, fmFold); });
+                head.querySelector('.accd-alt-greet').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    // 原生「其他开场」按钮在被藏的 #first_message_div 里，转发点击开原生弹窗
+                    const native = fmHead.querySelector('button, input[type="button"], .menu_button, [id*="alternate"], [class*="alternate"]');
+                    native?.click();
+                });
                 parent.insertBefore(head, fmHead);
             }
             setSecMeta(head, fmTa.value.length || 0, fmFold);
