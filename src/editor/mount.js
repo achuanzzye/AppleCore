@@ -4,6 +4,19 @@
 // value）和带事件（派发 input），由各挂载点按酒馆的监听方式选（见 sites.js）。
 // 某框旁边已有 TT 的编辑器（.tt-codemirror-editor）时一律跳过，绝不双挂。
 let bundlePromise = null;
+
+const EDITOR_FONT = '"Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+let editorFontInjected = false;
+function ensureEditorFont() {
+    if (editorFontInjected) return;
+    editorFontInjected = true;
+    const st = document.createElement('style');
+    st.id = 'applecore-editor-font';
+    st.textContent = `@font-face{font-family:"Fira Code";font-style:normal;font-weight:400 500;font-display:swap;src:url(https://fonts.gstatic.com/s/firacode/v27/uU9eCBsR6Z2vfE9aq3bL0fxyUs4tcw4W_D1sFVc.ttf) format("truetype");}
+.applecore-cm-editor .cm-editor,.applecore-cm-editor .cm-content,.applecore-cm-editor .cm-gutters{font-family:${EDITOR_FONT} !important;}`;
+    document.head.append(st);
+}
+
 function loadBundle() {
     bundlePromise ??= import('../../lib/cm-editor.js');
     return bundlePromise;
@@ -95,7 +108,10 @@ export async function mountEditor(source, { language = null, format = null, sync
     // minHeight 覆盖：源框太矮的挂载点（酒馆助手三行框）把编辑器撑高；
     // 源框本身高的（放大弹窗）不受影响，height 仍按源框量
     wrapper.style.minHeight = minHeight ?? sourceStyle.minHeight;
-    wrapper.style.font = sourceStyle.font;
+    // 编辑器固定等宽字体，不跟界面字体走
+    ensureEditorFont();
+    wrapper.style.fontSize = sourceStyle.fontSize;
+    wrapper.style.fontFamily = EDITOR_FONT;
     wrapper.style.textAlign = sourceStyle.textAlign;
     wrapper.style.backgroundColor = sourceStyle.backgroundColor;
     wrapper.style.borderRadius = sourceStyle.borderRadius;

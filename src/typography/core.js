@@ -341,14 +341,14 @@ export function buildCss(scheme, familyOf) {
     // CSS 变量跟界面字体，没设界面就跟正文（旧行为）
     const varStack = uiStack || stack;
     if (varStack) {
-        const vars = ['--mainFontFamily', '--font-main', '--font-code', '--font-number', '--font-label']
+        const vars = ['--mainFontFamily', '--font-main', '--font-number', '--font-label']
             .map((key) => `${key}: ${varStack} !important;`).join(' ');
         add(':root', vars);
     }
     if (uiFont) {
         // 界面字体：:root 后代逐元素（图标除外），只排除正文/思维链与面板预览——
         // 聊天正文归正文字体，预览是正文样式，改界面字体不影响它。
-        add(`:root ${RANK}${TEXT}${ownFont}:not(.mes_text):not(.mes_text *):not(.mes_reasoning):not(.mes_reasoning *):not(.mes_reasoning_content):not(.mes_reasoning_content *):not(.applecore_typo_preview):not(.applecore_typo_preview *)`, `font-family: ${uiStack} !important;`);
+        add(`:root ${RANK}${TEXT}${ownFont}:not(.mes_text):not(.mes_text *):not(.mes_reasoning):not(.mes_reasoning *):not(.mes_reasoning_content):not(.mes_reasoning_content *):not(.applecore_typo_preview):not(.applecore_typo_preview *):not(.applecore-cm-editor):not(.applecore-cm-editor *):not(.cm-editor):not(.cm-editor *)`, `font-family: ${uiStack} !important;`);
     }
     if (font) {
         // 正文字体：聊天正文/思维链容器 + 后代（主题皮肤常把字体写在行/p/span 上）
