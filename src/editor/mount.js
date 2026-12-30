@@ -129,7 +129,7 @@ export async function mountEditor(source, { language = null, format = null, sync
     let changePending = false;
     const editor = createCodeMirrorView(wrapper, {
         isolated: isolatesEditor(),
-        doc: source.value,
+        doc: source.value.replace(/\n+$/, ''), // 末尾空行不露出来，保存也不写回
         readOnly: source.disabled || source.readOnly,
         ariaLabel: getEditorName(source),
         describedBy: source.ariaDescribedByElements ?? null,
@@ -193,14 +193,14 @@ export async function mountEditor(source, { language = null, format = null, sync
         },
         /** 酒馆从外部改了 textarea 的值（切角色/切预设等）时，把编辑器重置过去 */
         syncFromSource() {
-            if (editor.getValue() !== source.value) {
+            if (editor.getValue() !== source.value.replace(/\n+$/, '')) {
                 // 外部换值：之前的待派发作废——再派发 input 等于把外部的新值
                 // 当成用户编辑报上去（弹窗复用切下一条时尤其不能）。
                 clearTimeout(inputTimer);
                 inputTimer = 0;
                 inputPending = false;
                 changePending = false;
-                editor.reset(source.value, source.disabled || source.readOnly);
+                editor.reset(source.value.replace(/\n+$/, ''), source.disabled || source.readOnly);
             } else editor.setReadOnly(source.disabled || source.readOnly);
         },
         destroy() {
