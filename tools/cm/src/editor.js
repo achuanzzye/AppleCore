@@ -10,6 +10,7 @@ import { tags as t } from '@lezer/highlight';
 import { css } from '@codemirror/lang-css';
 import { json } from '@codemirror/lang-json';
 import { javascript } from '@codemirror/lang-javascript';
+import { html } from '@codemirror/lang-html';
 import { createSearchPanel, editorIcon } from './search-panel.js';
 
 const theme = EditorView.theme({
@@ -237,9 +238,8 @@ function languageExtensions(language) {
     }
     if (language === 'replace') {
         return [
-            markPlugin(/<!--[^]*?-->/g, 'cm-ac-comment'),
-            markPlugin(/"[^"\n]*"|'[^'\n]*'/g, 'cm-ac-string'),
-            markPlugin(/<\/?[A-Za-z][^>\n]*>/g, 'cm-ac-tag'),
+            html(),
+            syntaxHighlighting(highlightStyle),
             markPlugin(/\{\{[\s\S]*?\}\}/g, 'cm-ac-macro'),
             markPlugin(/\$\$|\$&|\$\d+/g, 'cm-ac-token'),
         ];
