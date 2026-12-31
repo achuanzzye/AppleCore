@@ -153,6 +153,8 @@ const theme = EditorView.theme({
     '.cm-ac-macro': { color: 'var(--ac-cm-macro, #a626a4)', fontWeight: '600' },
     '.cm-ac-tag': { color: 'var(--ac-cm-tag, #e45649)' },
     '.cm-ac-token': { color: 'var(--ac-cm-token, #986801)', fontWeight: '600' },
+    '.cm-ac-comment': { color: 'var(--ac-cm-comment, #a0a1a7)', fontStyle: 'italic' },
+    '.cm-ac-string': { color: 'var(--ac-cm-string, #50a14f)' },
     '.cm-ac-swatch': {
         borderRadius: '3px',
         padding: '0 2px',
@@ -235,6 +237,9 @@ function languageExtensions(language) {
     }
     if (language === 'replace') {
         return [
+            markPlugin(/<!--[^]*?-->/g, 'cm-ac-comment'),
+            markPlugin(/"[^"\n]*"|'[^'\n]*'/g, 'cm-ac-string'),
+            markPlugin(/<\/?[A-Za-z][^>\n]*>/g, 'cm-ac-tag'),
             markPlugin(/\{\{[\s\S]*?\}\}/g, 'cm-ac-macro'),
             markPlugin(/\$\$|\$&|\$\d+/g, 'cm-ac-token'),
         ];
