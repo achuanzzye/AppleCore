@@ -79,7 +79,7 @@ export default {
         const refreshIframeCss = async (scheme) => {
             // iframe 里全是正则 HTML 块，优先吃正则字体，没设才落正文/界面
             const bodyFontId = scheme.regexFontId || scheme.fontId || scheme.uiFontId;
-            const sig = `${bodyFontId}|${scheme.quoteFontId}|${scheme.regexFontFirst ? 1 : 0}`;
+            const sig = `${bodyFontId}|${scheme.quoteFontId}|${scheme.regexFontId ? 1 : 0}`;
             if (!bodyFontId) {
                 iframeCss = '';
                 iframeSig = sig;
@@ -92,11 +92,12 @@ export default {
             }
             // 异步期间方案可能已变，签名对不上就丢弃这次结果
             const eff = effectiveScheme();
-            if (sig !== `${eff.regexFontId || eff.fontId || eff.uiFontId}|${eff.quoteFontId}|${eff.regexFontFirst ? 1 : 0}`) return;
-            // 正则字体优先开：低特异性 body，正则自带字体赢；关：逐元素强压，标题等自带字体也换
-            parts.push(scheme.regexFontFirst
-                ? `body { font-family: "${familyOf(bodyFontId)}", ${FALLBACK}; }`
-                : `body, body *:not(svg):not(svg *) { font-family: "${familyOf(bodyFontId)}", ${FALLBACK} !important; }`);
+            if (sig !== `${eff.regexFontId || eff.fontId || eff.uiFontId}|${eff.quoteFontId}|${eff.regexFontId ? 1 : 0}`) return;
+            // 设了正则字体就是要统一：逐元素强压；没设只垫低特异性 body，
+            // iframe 自带字体规则赢，没规定的才落到正文/界面字体
+            parts.push(scheme.regexFontId
+                ? `body, body *:not(svg):not(svg *) { font-family: "${familyOf(bodyFontId)}", ${FALLBACK} !important; }`
+                : `body { font-family: "${familyOf(bodyFontId)}", ${FALLBACK}; }`);
             iframeCss = parts.filter(Boolean).join('\n');
             iframeSig = sig;
             scheduleScan();

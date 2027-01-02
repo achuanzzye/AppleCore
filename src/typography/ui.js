@@ -55,7 +55,6 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
             ${row('正文字体', `<select class="text_pole" data-key="fontId">${fontOptions(sc.fontId, '跟随界面')}</select>`)}
             ${row('引用字体', `<select class="text_pole" data-key="quoteFontId">${fontOptions(sc.quoteFontId, '与正文相同')}</select>`)}
             ${row('正则字体', `<select class="text_pole" data-key="regexFontId">${fontOptions(sc.regexFontId, '与正文相同')}</select>`)}
-            <label class="applecore_typo_row applecore_typo_checkrow"><span>正则字体优先</span><input type="checkbox" data-key="regexFontFirst"${sc.regexFontFirst ? ' checked' : ''}></label>
             ${fold('layout', '排版', `
             ${row('行高', num('lineHeight', 1.2, 2.4, ''))}
             ${row('段距', num('paraSpacing', 0, 1.6, 'em'))}

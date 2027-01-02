@@ -75,7 +75,6 @@ export function defaultShared() {
         fontId: '',            // 正文字体，'' = 跟随界面；builtin:* / imported:* / url:*
         quoteFontId: '',       // 引用字体，'' = 与正文相同
         regexFontId: '',       // 正则字体，'' = 与正文相同；命中正文里带 class/id 的块
-        regexFontFirst: false, // 开：正则自带字体（内联 font-family）不被全局字体盖掉
         lineHeight: 1.6,
         paraSpacing: 0.7,      // em
         indent: 2,             // em，首行缩进（原配套脚本的 2em 归这里管）
@@ -111,7 +110,6 @@ const SHARED_KEYS = Object.keys(defaultShared());
 
 function normalizeShared(raw) {
     const v = { ...defaultShared(), ...pick(raw, SHARED_KEYS) };
-    v.regexFontFirst = v.regexFontFirst === true;
     for (const k of ['uiFontId', 'fontId', 'quoteFontId', 'regexFontId']) if (typeof v[k] !== 'string') v[k] = '';
     v.decorThickness = clampNum(v.decorThickness, 0.5, 4, 1);
     v.decorAlpha = clampNum(v.decorAlpha, 0, 100, 32);
@@ -337,10 +335,9 @@ export function buildCss(scheme, familyOf) {
     const rules = [];
     const add = (selector, body) => { if (body) rules.push(`${selector} { ${body} }`); };
 
-    // 正则字体优先：带内联 font-family 的元素（正则 HTML 块自带字体）及其后代
-    // 不被全局/聊天字体盖掉。只能识别内联样式，<style> 类规则识别不了。
-    const ownFont = scheme.regexFontFirst
-        ? ':not([style*="font-family" i]):not([style*="font-family" i] *)' : '';
+    // 带内联 font-family 的元素（正则块自带字体）及其后代不被界面/正文/引用
+    // 字体盖掉；只有正则字体那档能盖它（设了就是要统一）。只能识别内联样式。
+    const ownFont = ':not([style*="font-family" i]):not([style*="font-family" i] *)';
     // CSS 变量跟界面字体，没设界面就跟正文（旧行为）
     const varStack = uiStack || stack;
     if (varStack) {
@@ -366,7 +363,7 @@ export function buildCss(scheme, familyOf) {
         // div/section/details/span 等块（原生 markdown 不产这些）及其后代。
         // iframe 里的正则走 modules/typography 的注入；自带 <style> 的 !important 可能打架。
         const block = '#chat .mes .mes_text :is(div,section,article,aside,details,summary,table,form,button,span):is([class],[id]):not(.applecore-quote)';
-        add(`${block}${RANK}${TEXT}${ownFont}, ${block} ${RANK}${TEXT}${ownFont}`,
+        add(`${block}${RANK}${TEXT}, ${block} ${RANK}${TEXT}`,
             `font-family: ${regexStack} !important;`);
     }
 
