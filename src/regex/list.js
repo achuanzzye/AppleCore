@@ -13,7 +13,7 @@
 // 见 src/preset/list.js 的对应注释，这里不重复展开。
 
 import { RegexGroupState } from './state.js';
-import { escapeHtml } from '../core/util.js';
+import { copyName, escapeHtml, newEntryId } from '../core/util.js';
 
 const HEADER_CLASS = 'applecore-group-header';
 const MENU_ID = 'applecore_regex_group_menu';
@@ -477,6 +477,17 @@ export function initRegexLists({ adapters }) {
                     (row.querySelector('.disable_regex')?.closest('div') ?? row).append(btn);
                 }
                 if (bulkOn) row.querySelector('.applecore-group-btn')?.remove();
+                if (bulkOn) row.querySelector('.applecore-copy-regex')?.remove();
+                // 复制副本：放进原生三点（…）展开区，和移动/导出并排，点开三点才看得见
+                if (!bulkOn && !row.querySelector('.applecore-copy-regex')) {
+                    const copyBtn = document.createElement('div');
+                    copyBtn.className = 'applecore-copy-regex menu_button';
+                    copyBtn.title = '复制副本';
+                    copyBtn.innerHTML = '<i class="fa-solid fa-copy"></i>';
+                    (row.querySelector('.regex_script_buttons')
+                        ?? row.querySelector('.disable_regex')?.closest('div')
+                        ?? row).append(copyBtn);
+                }
             }
             const hasSortable = !!window.jQuery?.(list).data('ui-sortable');
             list.classList.toggle('applecore-no-sortable', !hasSortable);
@@ -594,6 +605,138 @@ export function initRegexLists({ adapters }) {
         }
     }
 
+    // ---------- 复制副本 ----------
+    // 原生行处理函数是 renderScript 里逐元素绑的闭包（认原脚本对象），克隆行
+    // 不带处理函数、jQuery clone(true) 又会串到原条目，所以克隆只作占位：
+    // 数据落盘后借原生 sortable 的 stop 处理收尾——它按 DOM 顺序重建数组、
+    // 重载聊天、loadRegexScripts 整表原生重渲染，新行拿到原生处理函数。
+    // 重复 id 时 stop 的按 id 查找会把同 id 条目压成一个，绝不能借；
+    // 那种情况（或拿不到 stop）保留克隆行，开关/删除/导出走下面的委托兜底，
+    // 编辑/移动按钮摘掉免得点了没反应，等下一次原生重渲染自然恢复。
+
+    async function duplicateRegex(scope, row) {
+        const list = $list(scope);
+        if (!list || !row || identityStale(scope)) return;
+        const rows = [...list.querySelectorAll('.regex-script-label[id]')];
+        const scripts = scope.adapter.getScripts();
+        // 按行下标定位（重复 id 时按 id 找只会找到第一条）；行数与数据对不上才退回按 id
+        let index = rows.length === scripts.length ? rows.indexOf(row) : -1;
+        if (index < 0 || scripts[index]?.id !== row.id) index = scripts.findIndex(s => s.id === row.id);
+        if (index < 0) return;
+        const source = scripts[index];
+        const copy = JSON.parse(JSON.stringify(source));
+        copy.id = newEntryId();
+        copy.scriptName = copyName(source.scriptName);
+        const arr = [...scripts];
+        arr.splice(index + 1, 0, copy);
+        if (!scope.adapter.saveScripts(arr)) return; // 预设切换瞬态被守卫挡下就不复制
+        const gid = scope.state.groupOf(source.id);
+        if (gid) {
+            scope.state.moveScript(copy.id, gid);
+            const own = scope.state.scripts[source.id]?.ownDisabled;
+            if (own !== undefined && scope.state.scripts[copy.id]) {
+                scope.state.scripts[copy.id].ownDisabled = own;
+                scope.state.save();
+            }
+        }
+        const clone = row.cloneNode(true);
+        clone.id = copy.id;
+        clone.dataset.applecoreClone = '1';
+        const nameEl = clone.querySelector('.regex_script_name');
+        if (nameEl) { nameEl.textContent = copy.scriptName; nameEl.title = copy.scriptName; }
+        const checkbox = clone.querySelector('.disable_regex');
+        if (checkbox) checkbox.checked = !!copy.disabled;
+        const bulk = clone.querySelector('.regex_bulk_checkbox');
+        if (bulk) bulk.checked = false;
+        const expand = clone.querySelector('input[name="regex_expand"]');
+        if (expand) expand.checked = false;
+        row.after(clone);
+
+        const hasDupIds = new Set(arr.map(s => s.id)).size !== arr.length;
+        let stop = null;
+        try {
+            const $ = window.jQuery;
+            if ($ && $(list).data('ui-sortable')) stop = $(list).sortable('option', 'stop');
+        } catch { /* 走兜底克隆行 */ }
+        if (!hasDupIds && typeof stop === 'function') {
+            try { await stop.call(list); } catch { /* 原生重渲染失败就留克隆行兜底 */ }
+        }
+        if (clone.isConnected) {
+            // 没被原生重渲染换掉 = 兜底克隆行：摘掉没有处理函数的编辑/移动按钮
+            clone.querySelectorAll('.edit_existing_regex, .move_to_global, .move_to_preset, .move_to_scoped')
+                .forEach(el => el.remove());
+        }
+        scope.state.save();
+        syncLabelsNow(scope);
+        decorate(scope);
+    }
+
+    /** 兜底克隆行的开关/删除/导出（原生重渲染后克隆行被换掉，这段自然失效）。 */
+    function onCloneRowClick(e, scope, row) {
+        const scripts = scope.adapter.getScripts();
+        const script = scripts.find(s => s.id === row.id);
+        if (!script) return false;
+        const toggleOn = e.target.closest?.('.regex-toggle-on');
+        const toggleOff = e.target.closest?.('.regex-toggle-off');
+        const checkbox = e.target.closest?.('.disable_regex');
+        if (toggleOn || toggleOff || checkbox) {
+            e.preventDefault(); e.stopPropagation();
+            const desired = toggleOn ? true : toggleOff ? false : !!row.querySelector('.disable_regex')?.checked;
+            const gid = scope.state.groupOf(script.id);
+            const group = gid ? scope.state.groupById(gid) : null;
+            if (group && !group.enabled) {
+                const meta = scope.state.scripts[script.id] ??= { groupId: gid };
+                meta.ownDisabled = desired;
+                script.disabled = true;
+                scope.state.save();
+            } else {
+                script.disabled = desired;
+            }
+            const box = row.querySelector('.disable_regex');
+            if (box) box.checked = !!script.disabled;
+            scope.adapter.saveScripts(scripts);
+            decorate(scope);
+            return true;
+        }
+        const del = e.target.closest?.('.delete_regex');
+        if (del) {
+            e.preventDefault(); e.stopPropagation();
+            if (!del.classList.contains('applecore-copy-delete-arm')) {
+                del.classList.add('applecore-copy-delete-arm');
+                del.innerHTML = '<i class="fa-solid fa-check"></i>';
+                del.title = '再点一次删除副本';
+                setTimeout(() => {
+                    del.classList.remove('applecore-copy-delete-arm');
+                    del.innerHTML = '<i class="fa-solid fa-trash"></i>';
+                    del.title = 'Delete script';
+                }, 2500);
+                return true;
+            }
+            const arr = scripts.filter(s => s.id !== script.id);
+            if (scope.adapter.saveScripts(arr)) {
+                delete scope.state.scripts[script.id];
+                scope.state.save();
+                row.remove();
+                decorate(scope);
+            }
+            return true;
+        }
+        if (e.target.closest?.('.export_regex')) {
+            e.preventDefault(); e.stopPropagation();
+            const blob = new Blob([JSON.stringify(script, null, 4)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `regex-${String(script.scriptName || 'script').replace(/[\/:*?"<>|]/g, '_')}.json`;
+            document.body.append(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+            return true;
+        }
+        return false;
+    }
+
     // ---------- 列表上的交互（事件委托，按 scope 路由） ----------
 
     function headerOf(e) { return e.target.closest?.(`.${HEADER_CLASS}`); }
@@ -604,6 +747,14 @@ export function initRegexLists({ adapters }) {
         const row = e.target.closest?.('.regex-script-label[id]');
         const rowScope = row ? scopeOfEl(row) : null;
 
+        // 三点展开区里的复制副本
+        if (e.target.closest?.('.applecore-copy-regex') && rowScope && row) {
+            e.preventDefault(); e.stopPropagation();
+            void duplicateRegex(rowScope, row);
+            return;
+        }
+        // 兜底克隆行没有原生处理函数，开关/删除/导出自己接
+        if (row?.dataset.applecoreClone && rowScope && onCloneRowClick(e, rowScope, row)) return;
         // 条目上的分组按钮
         const btn = e.target.closest?.('.applecore-group-btn');
         if (btn && rowScope && row) {
@@ -978,6 +1129,7 @@ export function initRegexLists({ adapters }) {
             list?.querySelectorAll('.regex-script-label').forEach(row => {
                 row.classList.remove('applecore-member-collapsed', 'applecore-member-group-off', 'applecore-decorated');
                 row.querySelector('.applecore-group-btn')?.remove();
+                row.querySelector('.applecore-copy-regex')?.remove();
             });
         }
     };

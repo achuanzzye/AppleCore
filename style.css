@@ -280,7 +280,8 @@
 /* 条目上的分组按钮：右侧操作簇（分离/编辑/开关 + 我们这个 + 词符计数）原本
    挤成一团、极易误触。解法是把没什么用又经常加载不出来的词符计数藏掉
    （见下一条），腾出位置后这个按钮恢复到接近原生的大小 */
-#completion_prompt_manager_list .applecore-group-btn {
+#completion_prompt_manager_list .applecore-group-btn,
+#completion_prompt_manager_list .applecore-copy-prompt {
     cursor: pointer;
     padding: 0 !important;
     margin: 0 !important;
@@ -422,7 +423,8 @@
 #completion_prompt_manager_list .applecore-list-fold:hover {
     opacity: 1;
 }
-#completion_prompt_manager_list .applecore-group-btn:hover {
+#completion_prompt_manager_list .applecore-group-btn:hover,
+#completion_prompt_manager_list .applecore-copy-prompt:hover {
     opacity: 1;
 }
 
