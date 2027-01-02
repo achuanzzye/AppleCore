@@ -400,6 +400,27 @@ export function createCodeMirrorView(host, { isolated, doc, readOnly, ariaLabel,
             EditorView.lineWrapping,
             placeholder(hint),
             EditorView.updateListener.of(update => update.docChanged && onChange?.()),
+            // 整段粘贴进空编辑器（或全选替换）时去掉首尾空行：粘贴源常带
+            // 首尾换行，底部空行删起来还会顺带删掉最后一行闭合标签。
+            // 中途粘贴不动，换行可能是有意加的。
+            EditorView.domEventHandlers({
+                paste(event, view) {
+                    const text = event.clipboardData?.getData('text/plain');
+                    if (!text) return false;
+                    const { from, to } = view.state.selection.main;
+                    const whole = view.state.doc.length === 0 || (from === 0 && to === view.state.doc.length);
+                    if (!whole) return false;
+                    const trimmed = text.replace(/^\n+/, '').replace(/\n+$/, '');
+                    if (trimmed === text) return false;
+                    event.preventDefault();
+                    view.dispatch({
+                        changes: { from, to, insert: trimmed },
+                        selection: { anchor: from + trimmed.length },
+                        userEvent: 'input.paste',
+                    });
+                    return true;
+                },
+            }),
             resizeHandle(host, resize),
             description(describedBy),
             ...languageExtensions(language),
