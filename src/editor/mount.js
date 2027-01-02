@@ -133,7 +133,7 @@ export async function mountEditor(source, { language = null, format = null, sync
         readOnly: source.disabled || source.readOnly,
         ariaLabel: getEditorName(source),
         describedBy: source.ariaDescribedByElements ?? null,
-        placeholder: source.placeholder,
+        placeholder: source.placeholder?.split('\n')[0] ?? '', // 只取第一行，两行占位符会把光标撑成两行高
         selection: focused ? { anchor, head } : undefined,
         resize: sourceStyle.resize,
         format,

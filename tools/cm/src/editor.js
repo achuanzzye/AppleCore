@@ -23,6 +23,11 @@ const theme = EditorView.theme({
         outline: '1px solid var(--SmartThemeQuoteColor)',
     },
     '.cm-content': { caretColor: 'var(--SmartThemeBodyColor)' },
+    // 占位符只占一行：长了截断省略，不然换行成两行会把空文档光标撑高
+    '.cm-placeholder': {
+        display: 'inline-block', maxWidth: '100%', verticalAlign: 'top',
+        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+    },
     '::selection': {
         backgroundColor: 'color-mix(in srgb, var(--SmartThemeBodyColor) 25%, transparent)',
         color: 'var(--SmartThemeBodyColor)',
