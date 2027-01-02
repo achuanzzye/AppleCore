@@ -129,12 +129,17 @@ export class RegexGroupState {
      * 头之后、下一个头之前的条目归该头；空组按 beforeKey 记锚点（'s:<脚本id>' /
      * 'g:<组id>' / null=末尾），供列表被原生重建后复位。
      */
-    recomputeFromSegments(segments) {
-        let current = null;
-        for (const seg of segments) {
-            if (seg.type === 'header') current = seg.groupId;
-            else if (current) this.scripts[seg.scriptId] = { ...(this.scripts[seg.scriptId] ?? {}), groupId: current };
-            else delete this.scripts[seg.scriptId];
+    recomputeFromSegments(segments, { reassignMembership = true } = {}) {
+        // 整组拖拽只换组的位置，成员归属是权威、不能按落点位置重算：
+        // 组与组之间夹着未分组条目（或成员散落）时，按位置重算会把组外
+        // 条目卷进组里、把散落成员划给邻组（2027-01-02 实测条目乱）。
+        if (reassignMembership) {
+            let current = null;
+            for (const seg of segments) {
+                if (seg.type === 'header') current = seg.groupId;
+                else if (current) this.scripts[seg.scriptId] = { ...(this.scripts[seg.scriptId] ?? {}), groupId: current };
+                else delete this.scripts[seg.scriptId];
+            }
         }
         const headerOrder = segments.filter(s => s.type === 'header').map(s => s.groupId);
         this.groups.sort((a, b) => headerOrder.indexOf(a.id) - headerOrder.indexOf(b.id))

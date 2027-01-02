@@ -102,6 +102,24 @@ export function initRegexLists({ adapters }) {
         if (list) scope.state.recomputeFromSegments(readSegments(list));
         afterMutation(scope);
     };
+    // 整组拖拽结算：只更新组序/空组锚点，成员归属不动（见 state 注释）。
+    // 数据顺序按拖拽开始时捕获的行下标同步，重复 id 也不会压掉条目。
+    const afterGroupDrag = (scope, rowIndex) => {
+        if (identityStale(scope)) { decorate(scope); return; }
+        const list = $list(scope);
+        if (list) {
+            scope.state.recomputeFromSegments(readSegments(list), { reassignMembership: false });
+            const scripts = scope.adapter.getScripts();
+            const rows = [...list.querySelectorAll('.regex-script-label[id]')];
+            if (rowIndex && rows.length === scripts.length) {
+                const wanted = rows.map(el => rowIndex.get(el));
+                if (wanted.every(i => Number.isInteger(i))) {
+                    scope.adapter.saveScripts(wanted.map(i => scripts[i]));
+                }
+            }
+        }
+        afterMutation(scope);
+    };
 
     // ---------- 加载与归位 ----------
 
@@ -905,27 +923,33 @@ export function initRegexLists({ adapters }) {
 
     let groupDrag = null; // { scope, pointerId, grip, header, segment, startY, dragging, blocks, target, markedEl }
 
-    function segmentNodesOf(header) {
-        const nodes = [header];
-        let el = header.nextElementSibling;
-        while (el && !el.classList.contains(HEADER_CLASS)) { nodes.push(el); el = el.nextElementSibling; }
-        return nodes;
+    // 整组段 = 组头 + 真正属于该组的成员行（按归属，不按位置）：
+    // 按位置切段会把组后夹着的未分组条目一起搬走、把散落成员落下，
+    // 结算再按位置重算归属，条目就乱了（2027-01-02 实测）。
+    function segmentNodesOf(scope, header) {
+        const list = $list(scope);
+        const gid = header.dataset.groupId;
+        const members = list
+            ? [...list.querySelectorAll('.regex-script-label[id]')].filter(el => scope.state.groupOf(el.id) === gid)
+            : [];
+        return [header, ...members];
     }
 
-    function snapshotBlocks(list, segmentSet) {
+    function snapshotBlocks(scope, list, segmentSet) {
         const blocks = [];
-        let groupBlock = null;
+        const blockByGroup = new Map();
         for (const el of list.children) {
-            if (segmentSet.has(el)) continue;
-            if (el.classList.contains(HEADER_CLASS)) {
-                groupBlock = { els: [el], first: el, last: el };
-                blocks.push(groupBlock);
-            } else if (el.classList.contains('regex-script-label') && el.id) {
-                if (groupBlock) { groupBlock.els.push(el); groupBlock.last = el; }
-                else blocks.push({ els: [el], first: el, last: el });
-            } else {
-                groupBlock = null;
-            }
+            if (segmentSet.has(el) || !el.classList.contains(HEADER_CLASS)) continue;
+            const block = { els: [el], first: el, last: el };
+            blocks.push(block);
+            blockByGroup.set(el.dataset.groupId, block);
+        }
+        for (const el of list.children) {
+            if (segmentSet.has(el) || el.classList.contains(HEADER_CLASS)) continue;
+            if (!el.classList.contains('regex-script-label') || !el.id) continue;
+            const block = blockByGroup.get(scope.state.groupOf(el.id));
+            if (block) { block.els.push(el); block.last = el; }
+            else blocks.push({ els: [el], first: el, last: el });
         }
         const scrollY = window.scrollY;
         for (const b of blocks) {
@@ -938,7 +962,8 @@ export function initRegexLists({ adapters }) {
             if (bottom === -Infinity) { const r = b.first.getBoundingClientRect(); top = r.top; bottom = r.bottom; }
             b.midDocY = (top + bottom) / 2 + scrollY;
         }
-        return blocks;
+        // 成员散落时块的中点未必按 DOM 顺序单调，落点搜索按中点排序走
+        return blocks.sort((a, b) => a.midDocY - b.midDocY);
     }
 
     function clearDropIndicator(drag) {
@@ -976,7 +1001,12 @@ export function initRegexLists({ adapters }) {
         const list = scope ? $list(scope) : null;
         if (!header || !scope || !list?.contains(header)) return;
         e.preventDefault(); e.stopPropagation();
-        groupDrag = { scope, pointerId: e.pointerId, grip, header, segment: segmentNodesOf(header), startY: e.clientY, dragging: false, blocks: null, target: null, markedEl: null };
+        // 行下标在拖拽开始时捕获：DOM 行与数据数组同序对应，结算按下标
+        // 同步数据顺序，重复 id 时也不会把两个同 id 脚本压成一个。
+        const rows = [...list.querySelectorAll('.regex-script-label[id]')];
+        const rowIndex = rows.length === scope.adapter.getScripts().length
+            ? new Map(rows.map((el, i) => [el, i])) : null;
+        groupDrag = { scope, pointerId: e.pointerId, grip, header, segment: segmentNodesOf(scope, header), rowIndex, startY: e.clientY, dragging: false, blocks: null, target: null, markedEl: null };
         try { grip.setPointerCapture(e.pointerId); } catch { /* document 监听兜底 */ }
     }
 
@@ -1005,7 +1035,7 @@ export function initRegexLists({ adapters }) {
             drag.header.classList.add('applecore-group-header-dragging');
             const list = $list(drag.scope);
             list?.classList.add('applecore-group-dragging');
-            drag.blocks = list ? snapshotBlocks(list, new Set(drag.segment)) : [];
+            drag.blocks = list ? snapshotBlocks(drag.scope, list, new Set(drag.segment)) : [];
         }
         e.preventDefault();
         drag.header.style.transform = `translateY(${e.clientY - drag.startY}px)`;
@@ -1040,7 +1070,7 @@ export function initRegexLists({ adapters }) {
         if (!changes) return;
         if (target.after) target.block.last.after(...seg);
         else target.block.first.before(...seg);
-        afterPositionChange(drag.scope);
+        afterGroupDrag(drag.scope, drag.rowIndex);
     }
 
     // ---------- 重装饰观察 ----------

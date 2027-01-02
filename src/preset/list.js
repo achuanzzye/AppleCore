@@ -105,9 +105,22 @@ export function initList({ state, autosave }) {
 
     /** 位置变了（拖拽 / 整组移动 / 条目上下移）之后：先按 DOM 位置重算归属，再走常规收尾。
      *  给了拖拽前的指纹且结算后没变 → 只是摸了一下没真拖，走静默收尾不触发保存。 */
-    const afterPositionChange = (preSignature = null) => {
+    const afterPositionChange = (preSignature = null, { groupDrag = false, rowIndex = null } = {}) => {
         const list = $list();
-        if (list) state.recomputeFromSegments(readSegments(list));
+        if (list) {
+            // 整组拖拽只换组的位置，成员归属不动（与正则分组同病同修）
+            state.recomputeFromSegments(readSegments(list), { reassignMembership: !groupDrag });
+            // 数据顺序按拖拽开始时捕获的行下标同步，重复 identifier 也不压条目
+            const order = getPromptOrder();
+            const rows = [...list.querySelectorAll('li[data-pm-identifier]')];
+            if (rowIndex && order && rows.length === order.length) {
+                const wanted = rows.map(el => rowIndex.get(el));
+                if (wanted.every(i => Number.isInteger(i))) {
+                    order.splice(0, order.length, ...wanted.map(i => order[i]));
+                    savePromptOrder();
+                }
+            }
+        }
         if (preSignature !== null && positionSignature() === preSignature) afterSilentChange();
         else afterMutation();
     };
@@ -677,11 +690,16 @@ export function initList({ state, autosave }) {
     //      边缘自动滚动后不用重算），pointermove 只更新一条落点指示线，
     //      松手才把整段一次性搬到指示的位置并结算。
 
+    // 整组段 = 组头 + 真正属于该组的成员行（按归属，不按位置）：
+    // 按位置切段会把组后夹着的未分组条目一起搬走、把散落成员落下，
+    // 结算再按位置重算归属，条目就乱了（与正则分组同病，2027-01-02）。
     function segmentNodesOf(header) {
-        const nodes = [header];
-        let el = header.nextElementSibling;
-        while (el && !el.classList.contains(HEADER_CLASS)) { nodes.push(el); el = el.nextElementSibling; }
-        return nodes;
+        const list = $list();
+        const gid = header.dataset.groupId;
+        const members = list
+            ? [...list.querySelectorAll('li[data-pm-identifier]')].filter(el => state.groupOf(el.dataset.pmIdentifier) === gid)
+            : [];
+        return [header, ...members];
     }
 
     /**
@@ -692,18 +710,19 @@ export function initList({ state, autosave }) {
      */
     function snapshotBlocks(list, segmentSet) {
         const blocks = [];
-        let groupBlock = null;
+        const blockByGroup = new Map();
         for (const el of list.children) {
-            if (segmentSet.has(el)) continue;
-            if (el.classList.contains(HEADER_CLASS)) {
-                groupBlock = { els: [el], first: el, last: el };
-                blocks.push(groupBlock);
-            } else if (el.dataset.pmIdentifier) {
-                if (groupBlock) { groupBlock.els.push(el); groupBlock.last = el; }
-                else blocks.push({ els: [el], first: el, last: el });
-            } else {
-                groupBlock = null;
-            }
+            if (segmentSet.has(el) || !el.classList.contains(HEADER_CLASS)) continue;
+            const block = { els: [el], first: el, last: el };
+            blocks.push(block);
+            blockByGroup.set(el.dataset.groupId, block);
+        }
+        for (const el of list.children) {
+            if (segmentSet.has(el) || el.classList.contains(HEADER_CLASS)) continue;
+            if (!el.dataset.pmIdentifier) continue;
+            const block = blockByGroup.get(state.groupOf(el.dataset.pmIdentifier));
+            if (block) { block.els.push(el); block.last = el; }
+            else blocks.push({ els: [el], first: el, last: el });
         }
         const scrollY = window.scrollY;
         for (const b of blocks) {
@@ -716,7 +735,8 @@ export function initList({ state, autosave }) {
             if (bottom === -Infinity) { const r = b.first.getBoundingClientRect(); top = r.top; bottom = r.bottom; }
             b.midDocY = (top + bottom) / 2 + scrollY;
         }
-        return blocks;
+        // 成员散落时块的中点未必按 DOM 顺序单调，落点搜索按中点排序走
+        return blocks.sort((a, b) => a.midDocY - b.midDocY);
     }
 
     function clearDropIndicator(drag) {
@@ -759,7 +779,12 @@ export function initList({ state, autosave }) {
         const list = $list();
         if (!header || !list?.contains(header)) return;
         e.preventDefault(); e.stopPropagation(); // 捕获阶段拦下：不让原生 sortable / 点击逻辑掺和
-        groupDrag = { pointerId: e.pointerId, grip, header, segment: segmentNodesOf(header), startY: e.clientY, dragging: false, blocks: null, target: null, markedEl: null, preSignature: positionSignature() };
+        // 行下标在拖拽开始时捕获：DOM 行与 prompt_order 同序对应，结算按
+        // 下标同步数据顺序，重复 identifier 时也不会压掉条目。
+        const rows = [...list.querySelectorAll('li[data-pm-identifier]')];
+        const rowIndex = rows.length === (getPromptOrder()?.length ?? -1)
+            ? new Map(rows.map((el, i) => [el, i])) : null;
+        groupDrag = { pointerId: e.pointerId, grip, header, segment: segmentNodesOf(header), rowIndex, startY: e.clientY, dragging: false, blocks: null, target: null, markedEl: null, preSignature: positionSignature() };
         try { grip.setPointerCapture(e.pointerId); } catch { /* 不支持捕获时靠 document 监听兜底 */ }
     }
 
@@ -832,7 +857,7 @@ export function initList({ state, autosave }) {
         if (!changes) return;
         if (target.after) target.block.last.after(...seg);
         else target.block.first.before(...seg);
-        afterPositionChange(drag.preSignature);
+        afterPositionChange(drag.preSignature, { groupDrag: true, rowIndex: drag.rowIndex });
     }
 
     // ---------- 重装饰观察 ----------

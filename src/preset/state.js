@@ -212,12 +212,17 @@ export class GroupState {
      * segments = [{type:'header', groupId} | {type:'prompt', promptId}]，按 DOM 顺序。
      * 头之后、下一个头之前的条目归该头；第一个头之前的条目未分组。
      */
-    recomputeFromSegments(segments) {
-        let current = null;
-        for (const seg of segments) {
-            if (seg.type === 'header') current = seg.groupId;
-            else if (current) this.prompts[seg.promptId] = { ...(this.prompts[seg.promptId] ?? {}), groupId: current };
-            else delete this.prompts[seg.promptId];
+    recomputeFromSegments(segments, { reassignMembership = true } = {}) {
+        // 整组拖拽只换组的位置，成员归属是权威、不能按落点位置重算：
+        // 组与组之间夹着未分组条目（或成员散落）时，按位置重算会把组外
+        // 条目卷进组里、把散落成员划给邻组（与正则分组同病，2027-01-02）。
+        if (reassignMembership) {
+            let current = null;
+            for (const seg of segments) {
+                if (seg.type === 'header') current = seg.groupId;
+                else if (current) this.prompts[seg.promptId] = { ...(this.prompts[seg.promptId] ?? {}), groupId: current };
+                else delete this.prompts[seg.promptId];
+            }
         }
         // 分组 order 按头在扁平顺序里出现的先后重排
         const headerOrder = segments.filter(s => s.type === 'header').map(s => s.groupId);
