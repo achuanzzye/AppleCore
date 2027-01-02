@@ -46,6 +46,20 @@ function isEmptyState(state) {
     return !state || (!state.groups?.length && !Object.keys(state.prompts ?? {}).length);
 }
 
+/** 数据丰富度：有名字的组 + 有归属的条目。退化状态（只剩无名空组/全空）= 0。 */
+function richness(state) {
+    if (!state || typeof state !== 'object') return 0;
+    const named = (Array.isArray(state.groups) ? state.groups : [])
+        .filter(g => g && String(g.name || g.title || g.label || '').trim() && String(g.name || g.title || g.label).trim() !== '未命名分组').length;
+    const members = state.prompts && typeof state.prompts === 'object' ? Object.keys(state.prompts).length : 0;
+    return named * 1000 + members;
+}
+
+function backupState() {
+    const name = getPresetName();
+    return name ? fallbackStore?.presetGroupsBackup?.[name] : undefined;
+}
+
 function clone(state) {
     return state ? JSON.parse(JSON.stringify(state)) : null;
 }
@@ -59,9 +73,22 @@ function readRawState() {
         // 「键存在」即权威，哪怕内容是空的：用户把分组全删光时我们存的就是空状态，
         // 若按「空 = 没写过」处理，就会掉下去把柏宝箱的旧数据再采纳一遍——删掉的组
         // 全数复活（实测踩过）。只有键根本不存在时，才轮到迁移采纳。
-        if (ours !== undefined && ours !== null) return { state: clone(ours), source: 'preset' };
         const baibai = getPath(oai.extensions, BAIBAI_PATH);
+        if (ours !== undefined && ours !== null) {
+            // 止血（2027-01-02 分组丢失）：我们的键只剩退化状态（无名空组）时，
+            // 若柏宝箱/备份里还有更完整的数据，优先采纳完整的，绝不拿退化状态
+            // 当权威再保存回去覆盖。正常删光分组时备份同步更新（见 save），
+            // 不会把删掉的组复活。
+            if (richness(ours) === 0) {
+                const richer = [baibai, backupState()].filter(s => richness(s) > 0)
+                    .sort((a, b) => richness(b) - richness(a))[0];
+                if (richer) return { state: clone(richer), source: richer === baibai ? 'baibai' : 'preset' };
+            }
+            return { state: clone(ours), source: 'preset' };
+        }
         if (!isEmptyState(baibai)) return { state: clone(baibai), source: 'baibai' };
+        const backup = backupState();
+        if (richness(backup) > 0) return { state: clone(backup), source: 'preset' };
         return { state: null, source: 'preset' };
     }
     if (!warnedFallback) {
@@ -111,18 +138,23 @@ export class GroupState {
         this.groups = Array.isArray(state?.groups) ? state.groups : [];
         this.prompts = state?.prompts && typeof state.prompts === 'object' ? state.prompts : {};
         this.normalize(orderIds);
+        if (richness({ groups: this.groups, prompts: this.prompts }) > 0 && fallbackStore && this.presetName) {
+            fallbackStore.presetGroupsBackup ??= {};
+            fallbackStore.presetGroupsBackup[this.presetName] = clone({ groups: this.groups, prompts: this.prompts });
+        }
         if (source === 'baibai') { this.save(); clearBaibaiLeaf(); } // 迁移：采纳后写到我们自己的位置，并清掉柏宝箱的残留叶子，防复活
         return this;
     }
 
     /** 删掉已不存在的条目/分组引用，分组 order 重排为连续整数。 */
     normalize(orderIds) {
+        const stateGroupsRaw = this.groups;
         const seen = new Set();
         this.groups = this.groups
             .filter(g => g && typeof g === 'object' && g.id && !seen.has(g.id) && seen.add(g.id))
             .map((g, i) => ({
                 id: String(g.id),
-                name: String(g.name || '未命名分组'),
+                name: String(g.name || g.title || g.label || '未命名分组'),
                 order: Number.isFinite(Number(g.order)) ? Number(g.order) : i,
                 collapsed: !!g.collapsed,
                 enabled: g.enabled !== false,
@@ -130,6 +162,16 @@ export class GroupState {
             }))
             .sort((a, b) => a.order - b.order)
             .map((g, i) => ({ ...g, order: i }));
+        // 异构数据兜底：成员写在组对象 members 数组里、或 prompts 值是组 id 字符串时，先折成标准形
+        for (const g of this.groups) {
+            const raw = (Array.isArray(stateGroupsRaw) ? stateGroupsRaw : []).find(x => String(x?.id) === g.id);
+            for (const pid of (Array.isArray(raw?.members) ? raw.members : [])) {
+                if (pid && !this.prompts[pid]) this.prompts[pid] = { groupId: g.id };
+            }
+        }
+        for (const [pid, meta] of Object.entries(this.prompts)) {
+            if (typeof meta === 'string') this.prompts[pid] = { groupId: meta };
+        }
         const groupIds = new Set(this.groups.map(g => g.id));
         // 归属清理的 id 依据只能用预设数据（见 st.js getPresetPromptIds），传入的
         // DOM 顺序只作并集兜底（防预设数据不全时误删）；拿不到预设数据就只清
@@ -148,6 +190,21 @@ export class GroupState {
     save() {
         const payload = { groups: this.groups, prompts: this.prompts };
         const oai = getOaiSettings();
+        // 止血：退化状态（无名空组/全空）不许覆盖预设里更完整的分组数据。
+        // 用户真删光分组走 deleteGroup，它带 allowDegenerateSave 标记，不受此拦，备份随之同步为空。
+        if (oai && richness(payload) === 0) {
+            const existing = getPath(oai.extensions ?? {}, OUR_PATH);
+            if (richness(existing) > 0 && !this.allowDegenerateSave) {
+                console.warn('[AppleCore] 预设分组处于退化状态，已拒绝覆盖预设里的完整分组数据。');
+                return;
+            }
+        }
+        // 备份同步：每次保存把当前状态镜像到扩展设置，预设文件被覆盖时还能找回。
+        // 删光分组时这里存的也是空状态，加载采纳不会复活。
+        if (fallbackStore && (this.presetName || getPresetName())) {
+            fallbackStore.presetGroupsBackup ??= {};
+            fallbackStore.presetGroupsBackup[this.presetName || getPresetName()] = clone(payload);
+        }
         if (oai && this.source !== 'fallback') {
             oai.extensions ??= {};
             setPath(oai.extensions, OUR_PATH, clone(payload));
@@ -193,7 +250,9 @@ export class GroupState {
         for (const [pid, meta] of Object.entries(this.prompts)) {
             if (!meta.groupId) delete this.prompts[pid];
         }
+        this.allowDegenerateSave = true; // 用户真删组，退化结果是权威
         this.save();
+        this.allowDegenerateSave = false;
     }
 
     setCollapsed(id, collapsed) {
