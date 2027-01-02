@@ -364,7 +364,7 @@ export function buildCss(scheme, familyOf) {
     if (regexStack) {
         // 正则字体：酒馆不给正则块打标记，按形状认——正文里带 class/id 的
         // div/section/details/span 等块（原生 markdown 不产这些）及其后代。
-        // iframe 里的正则进不去；正则自带 <style> 的 !important 可能打架。
+        // iframe 里的正则走 modules/typography 的注入；自带 <style> 的 !important 可能打架。
         const block = '#chat .mes .mes_text :is(div,section,article,aside,details,summary,table,form,button,span):is([class],[id]):not(.applecore-quote)';
         add(`${block}${RANK}${TEXT}${ownFont}, ${block} ${RANK}${TEXT}${ownFont}`,
             `font-family: ${regexStack} !important;`);

@@ -77,7 +77,8 @@ export default {
         if (chatEl) iframeObserver.observe(chatEl, { childList: true, subtree: true });
 
         const refreshIframeCss = async (scheme) => {
-            const bodyFontId = scheme.fontId || scheme.uiFontId;
+            // iframe 里全是正则 HTML 块，优先吃正则字体，没设才落正文/界面
+            const bodyFontId = scheme.regexFontId || scheme.fontId || scheme.uiFontId;
             const sig = `${bodyFontId}|${scheme.quoteFontId}|${scheme.regexFontFirst ? 1 : 0}`;
             if (!bodyFontId) {
                 iframeCss = '';
@@ -91,7 +92,7 @@ export default {
             }
             // 异步期间方案可能已变，签名对不上就丢弃这次结果
             const eff = effectiveScheme();
-            if (sig !== `${eff.fontId || eff.uiFontId}|${eff.quoteFontId}|${eff.regexFontFirst ? 1 : 0}`) return;
+            if (sig !== `${eff.regexFontId || eff.fontId || eff.uiFontId}|${eff.quoteFontId}|${eff.regexFontFirst ? 1 : 0}`) return;
             // 正则字体优先开：低特异性 body，正则自带字体赢；关：逐元素强压，标题等自带字体也换
             parts.push(scheme.regexFontFirst
                 ? `body { font-family: "${familyOf(bodyFontId)}", ${FALLBACK}; }`
@@ -107,7 +108,7 @@ export default {
             // 主题后注入的样式表在同特异性下也压不过我们
             document.head.append(style);
             style.textContent = buildCss(scheme, familyOf);
-            Promise.all([ensureFont(scheme.uiFontId), ensureFont(scheme.fontId), ensureFont(scheme.quoteFontId)]).then(() => {
+            Promise.all([ensureFont(scheme.uiFontId), ensureFont(scheme.fontId), ensureFont(scheme.quoteFontId), ensureFont(scheme.regexFontId)]).then(() => {
                 document.head.append(style);
                 style.textContent = buildCss(effectiveScheme(), familyOf);
                 refreshIframeCss(effectiveScheme());
