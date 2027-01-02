@@ -4,6 +4,7 @@
 // 通道）、state.js（分组数据+整组开关遮罩）、list.js（三列表的装饰+拖拽）。
 import { makeAdapters } from '../regex/st.js';
 import { initRegexLists } from '../regex/list.js';
+import { initRegexPopupViewport } from '../regex/popup-viewport.js';
 
 export default {
     id: 'regex-groups',
@@ -14,6 +15,7 @@ export default {
     init(ctx) {
         const adapters = makeAdapters(ctx.extensionSettings);
         const destroyLists = initRegexLists({ adapters });
-        return () => { destroyLists(); };
+        const destroyPopupViewport = initRegexPopupViewport();
+        return () => { destroyLists(); destroyPopupViewport(); };
     },
 };
