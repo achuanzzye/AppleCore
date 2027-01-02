@@ -686,12 +686,6 @@
     cursor: pointer;
     box-sizing: border-box;
 }
-/* 正则编辑弹窗键盘避让（popup-viewport.js 钉 visualViewport 期间）：
-   关掉过渡，逐帧跟随不拖影 */
-dialog.popup.applecore-regex-popup-pinned {
-    transition: none !important;
-}
-
 #applecore_regex_group_menu .applecore-menu-item:hover {
     background: color-mix(in srgb, var(--SmartThemeQuoteColor) 20%, transparent);
 }
