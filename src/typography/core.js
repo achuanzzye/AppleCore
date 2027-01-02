@@ -183,6 +183,7 @@ export function resolveScheme(settings, { systemDark = false } = {}) {
 /** 引用是否需要单独包裹样式（装饰/引用字体/引用色任一与正文不同）。 */
 export function quoteNeedsWrap(scheme) {
     return scheme.decoration !== 'none'
+        || Number(scheme.decorTint) > 0
         || !!scheme.quoteFontId
         || scheme.quoteColorMode === 'custom';
 }
@@ -271,6 +272,11 @@ function decorationBody(id, opts) {
             props.push(`border-image-source: linear-gradient(90deg, transparent, ${ink} 24% 76%, transparent)`,
                 `border-image-slice: 0 0 ${thickness} 0`, `border-image-width: 0 0 ${t} 0`,
                 `border-image-outset: 0 0 ${gap}px 0`, `border-bottom: ${t} solid transparent`);
+            break;
+        case 'none':
+            // 装饰无 ≠ 底色无：底色（decorFill×decorTint）独立保留，
+            // 只有底色不透明度为 0 时才真的什么都不画。
+            if (tintPct <= 0) return '';
             break;
         default:
             return '';

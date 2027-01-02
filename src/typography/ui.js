@@ -76,7 +76,9 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
                 <option value="custom"${sc.quoteColorMode === 'custom' ? ' selected' : ''}>自定义</option></select>
                 <input type="color" data-key="quoteColor" value="${esc(sc.quoteColor)}" style="background-color:${esc(sc.quoteColor)}"></span>`)}
             ${row('引用装饰', `<select class="text_pole" data-key="decoration">${DECORATIONS.map((d) => `<option value="${d.id}"${sc.decoration === d.id ? ' selected' : ''}>${d.label}</option>`).join('')}</select>`)}
-            ${sc.decoration !== 'none' ? `
+            ${sc.decoration === 'none' ? `
+            <div class="applecore_typo_row applecore_typo_decorcolors"><span>引用底色</span><input type="color" data-key="decorFill" value="${esc(sc.decorFill)}" style="background-color:${esc(sc.decorFill)}"></div>
+            ${row('底色不透明度', num('decorTint', 0, 100, '%'))}` : `
             <div class="applecore_typo_row applecore_typo_decorcolors"><span>装饰颜色</span><input type="color" data-key="decorLine" value="${esc(sc.decorLine)}" style="background-color:${esc(sc.decorLine)}"><span>引用底色</span><input type="color" data-key="decorFill" value="${esc(sc.decorFill)}" style="background-color:${esc(sc.decorFill)}"></div>
             ${sc.decoration === 'tape' ? '' : row('装饰粗细', num('decorThickness', 0.5, 4, 'px'))}
             ${decorSpacingMode(sc.decoration) === 'frame' ? `
@@ -84,7 +86,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
             ${row('左右留白', num('decorPadX', 0, 12, 'px'))}` : `
             ${row(decorSpacingMode(sc.decoration) === 'wash' ? '底纹下移' : '线条距文字', num('decorGap', 0, 8, 'px'))}`}
             ${row('装饰不透明度', num('decorAlpha', 0, 100, '%'))}
-            ${row('底色不透明度', num('decorTint', 0, 100, '%'))}` : ''}
+            ${row('底色不透明度', num('decorTint', 0, 100, '%'))}`}
             ${row('日夜模式', `<select class="text_pole" data-act="daynight">
                 <option value="system"${settings.dayNightMode === 'system' ? ' selected' : ''}>跟随系统</option>
                 <option value="day"${settings.dayNightMode === 'day' ? ' selected' : ''}>日间</option>
