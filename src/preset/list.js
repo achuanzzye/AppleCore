@@ -18,8 +18,8 @@
 //   的下方，只能靠落点命中补这一手。
 //   分组名一律行内编辑（不用 ST 弹窗，它的 INPUT 类型在 TT 上是坏的），删除用两步确认。
 
-import { getOaiSettings, getPresetChangedEventName, getPresetPromptIds, getPromptManager, getPromptOrder, getPresetName, onStEvent, savePromptOrder } from './st.js';
-import { copyName, escapeHtml, newEntryId } from '../core/util.js';
+import { getPresetChangedEventName, getPresetPromptIds, getPromptOrder, getPresetName, onStEvent, savePromptOrder } from './st.js';
+import { escapeHtml } from '../core/util.js';
 
 const LIST_ID = 'completion_prompt_manager_list';
 const MENU_ID = 'applecore_group_menu';
@@ -380,32 +380,18 @@ export function initList({ state, autosave }) {
                 }
                 // 空组且头已在列表里：原地不动——它现在的位置就是被记住的位置
             }
-            const promptsById = new Map((getOaiSettings()?.prompts ?? []).map(pr => [pr?.identifier, pr]));
             for (const [id, li] of items) {
                 const gid = state.groupOf(id);
                 const group = gid ? state.groupById(gid) : null;
                 li.classList.add('applecore-decorated');
                 li.classList.toggle('applecore-member-collapsed', !!group?.collapsed);
                 li.classList.toggle('applecore-member-group-off', !!group && !group.enabled);
-                const controls = li.querySelector('.prompt_manager_prompt_controls') ?? li;
                 if (!li.querySelector('.applecore-group-btn')) {
                     const btn = document.createElement('span');
                     btn.className = 'applecore-group-btn fa-solid fa-layer-group';
                     btn.title = '分组';
-                    controls.append(btn);
+                    (li.querySelector('.prompt_manager_prompt_controls') ?? li).append(btn);
                 }
-                // 复制副本：预设条目原生没有三点菜单（只有移除/编辑/开关），
-                // 复制图标放进同一排控件、分组按钮之前。marker 条目（聊天记录/
-                // 世界书等占位）复制出来是认不出的空占位，不给入口。
-                const isMarker = promptsById.get(id)?.marker
-                    ?? li.className.includes('prompt_manager_marker');
-                if (!isMarker && !li.querySelector('.applecore-copy-prompt')) {
-                    const copyBtn = document.createElement('span');
-                    copyBtn.className = 'applecore-copy-prompt fa-solid fa-copy';
-                    copyBtn.title = '复制副本';
-                    controls.insertBefore(copyBtn, controls.querySelector('.applecore-group-btn'));
-                }
-                if (isMarker) li.querySelector('.applecore-copy-prompt')?.remove();
             }
             const hasSortable = !!window.jQuery?.(list).data('ui-sortable');
             list.classList.add('applecore-groups-on'); // 作用域标记：条目词符计数隐藏等模块样式只在启用时生效（见 style.css）
@@ -506,146 +492,6 @@ export function initList({ state, autosave }) {
         }
     }
 
-    // ---------- 复制副本 ----------
-    // 原生行处理函数是 renderPromptManagerListItems 里逐元素绑的（按 li 的
-    // data-pm-identifier 找条目），克隆行不带处理函数。数据落盘后优先借
-    // promptManager.render() 整表原生重渲染（拿得到本体时）；拿不到就保留
-    // 克隆行，开关/移除/编辑走下面的委托兜底（编辑填原生表单、借原生保存
-    // 按钮的处理函数落盘），等下一次原生重渲染自然换成原生行。
-
-    function duplicatePrompt(li) {
-        const list = $list();
-        const oai = getOaiSettings();
-        if (!list || !li || !Array.isArray(oai?.prompts)) return;
-        const order = getPromptOrder()
-            ?? oai.prompt_order?.find(e => String(e?.character_id) === '100000')?.order
-            ?? null;
-        if (!Array.isArray(order)) return;
-        const rows = [...list.querySelectorAll('li[data-pm-identifier]')];
-        const promptId = li.dataset.pmIdentifier;
-        // 按行下标定位 order 条目（重复 identifier 时按 id 找只会找到第一条）
-        let entryIndex = order.length === rows.length ? rows.indexOf(li) : -1;
-        if (entryIndex < 0 || order[entryIndex]?.identifier !== promptId) {
-            entryIndex = order.findIndex(e => e?.identifier === promptId);
-        }
-        const promptIndex = oai.prompts.findIndex(pr => pr?.identifier === promptId);
-        if (entryIndex < 0 || promptIndex < 0) return;
-        const source = oai.prompts[promptIndex];
-        if (source.marker) return; // marker 占位复制出来认不出，入口已不给，这里再挡一道
-        const copy = JSON.parse(JSON.stringify(source));
-        copy.identifier = newEntryId();
-        copy.name = copyName(source.name);
-        // 系统条目（main 等）副本降为普通条目：内容照抄，但不再冒充系统位
-        copy.system_prompt = false;
-        copy.marker = false;
-        copy.forbid_overrides = false;
-        oai.prompts.splice(promptIndex + 1, 0, copy);
-        order.splice(entryIndex + 1, 0, { identifier: copy.identifier, enabled: order[entryIndex].enabled !== false });
-        const gid = state.groupOf(promptId);
-        if (gid) {
-            state.movePrompt(copy.identifier, gid);
-            const own = state.prompts[promptId]?.ownEnabled;
-            if (own !== undefined && state.prompts[copy.identifier]) {
-                state.prompts[copy.identifier].ownEnabled = own;
-                state.save();
-            }
-        }
-        const clone = li.cloneNode(true);
-        clone.dataset.pmIdentifier = copy.identifier;
-        clone.dataset.applecoreClone = '1';
-        clone.classList.remove('completion_prompt_manager_marker', 'completion_prompt_manager_important');
-        clone.classList.toggle('completion_prompt_manager_prompt_disabled', order[entryIndex + 1].enabled === false);
-        const nameWrap = clone.querySelector('.completion_prompt_manager_prompt_name');
-        if (nameWrap) {
-            nameWrap.dataset.pmName = copy.name;
-            nameWrap.querySelectorAll('.fa-fw, .prompt-manager-overridden, .prompt-manager-injection-depth')
-                .forEach(el => el.remove());
-            const link = nameWrap.querySelector('.prompt-manager-inspect-action, span[title]');
-            if (link) { link.textContent = copy.name; link.title = copy.name; }
-            const icon = document.createElement('span');
-            icon.className = 'fa-fw fa-solid fa-asterisk';
-            icon.title = 'Preset Prompt';
-            nameWrap.prepend(icon);
-        }
-        const tokens = clone.querySelector('.prompt_manager_prompt_tokens');
-        if (tokens) { tokens.dataset.pmTokens = '-'; if (tokens.lastChild?.nodeType === 3) tokens.lastChild.textContent = '-'; }
-        li.after(clone);
-        try { getPromptManager()?.render?.(); } catch { /* 拿不到本体就留克隆行兜底 */ }
-        afterMutation(); // syncApiOrder 对齐顺序 + 分组落盘 + 自动保存预设
-    }
-
-    /** 兜底克隆行的开关/移除/编辑（原生重渲染后克隆行被换掉，这段自然失效）。 */
-    function onCloneRowClick(e, li) {
-        const promptId = li.dataset.pmIdentifier;
-        const order = getPromptOrder()
-            ?? getOaiSettings()?.prompt_order?.find(en => String(en?.character_id) === '100000')?.order
-            ?? null;
-        if (!Array.isArray(order)) return false;
-        const entry = order.find(en => en?.identifier === promptId);
-        if (e.target.closest?.('.prompt-manager-toggle-action')) {
-            e.preventDefault(); e.stopPropagation();
-            if (!entry) return true;
-            const gid = state.groupOf(promptId);
-            const group = gid ? state.groupById(gid) : null;
-            if (group && !group.enabled) {
-                const meta = state.prompts[promptId] ??= { groupId: gid };
-                meta.ownEnabled = !(meta.ownEnabled ?? (entry.enabled !== false));
-                entry.enabled = false;
-                state.save();
-            } else {
-                entry.enabled = entry.enabled === false;
-            }
-            li.classList.toggle('completion_prompt_manager_prompt_disabled', entry.enabled === false);
-            const icon = li.querySelector('.prompt-manager-toggle-action');
-            if (icon) {
-                icon.classList.toggle('fa-toggle-on', entry.enabled !== false);
-                icon.classList.toggle('fa-toggle-off', entry.enabled === false);
-            }
-            savePromptOrder();
-            afterMutation();
-            return true;
-        }
-        if (e.target.closest?.('.prompt-manager-detach-action')) {
-            e.preventDefault(); e.stopPropagation();
-            const idx = order.findIndex(en => en?.identifier === promptId);
-            if (idx >= 0) order.splice(idx, 1); // 原生移除语义：只出列表，条目定义保留
-            delete state.prompts[promptId];
-            li.remove();
-            savePromptOrder();
-            afterMutation();
-            return true;
-        }
-        if (e.target.closest?.('.prompt-manager-edit-action, .prompt-manager-inspect-action')) {
-            e.preventDefault(); e.stopPropagation();
-            // 填原生编辑表单借它的保存处理落盘；表单不在 DOM 里就放弃，等原生重渲染
-            const prompt = getOaiSettings()?.prompts?.find(pr => pr?.identifier === promptId);
-            const field = (suffix) => document.getElementById(`completion_prompt_manager_popup_entry_form_${suffix}`);
-            const nameField = field('name');
-            const saveBtn = field('save');
-            if (!prompt || !nameField || !saveBtn) return true;
-            nameField.value = prompt.name ?? '';
-            const roleField = field('role');
-            if (roleField) roleField.value = prompt.role ?? 'system';
-            const promptField = field('prompt');
-            if (promptField) { promptField.value = prompt.content ?? ''; promptField.disabled = false; }
-            const posField = field('injection_position');
-            if (posField) posField.value = String(prompt.injection_position ?? 0);
-            const depthField = field('injection_depth');
-            if (depthField) depthField.value = String(prompt.injection_depth ?? 4);
-            const orderField = field('injection_order');
-            if (orderField) orderField.value = String(prompt.injection_order ?? 100);
-            const forbidField = field('forbid_overrides');
-            if (forbidField) forbidField.checked = !!prompt.forbid_overrides;
-            saveBtn.dataset.pmPrompt = promptId;
-            const editArea = document.getElementById('completion_prompt_manager_popup_edit');
-            if (editArea) editArea.style.display = 'flex';
-            const popup = document.getElementById('completion_prompt_manager_popup');
-            if (popup && window.jQuery) window.jQuery(popup).first().slideDown(200, 'swing').addClass('openDrawer');
-            return true;
-        }
-        return false;
-    }
-
     // ---------- 列表上的交互（事件委托） ----------
 
     function headerOf(e) { return e.target.closest?.(`.${HEADER_CLASS}`); }
@@ -659,18 +505,6 @@ export function initList({ state, autosave }) {
             toggleListFold();
             return;
         }
-        // 条目控件排里的复制副本
-        if (e.target.closest?.('.applecore-copy-prompt') && list?.contains(e.target)) {
-            const li = e.target.closest('li[data-pm-identifier]');
-            if (li) {
-                e.preventDefault(); e.stopPropagation();
-                duplicatePrompt(li);
-            }
-            return;
-        }
-        // 兜底克隆行没有原生处理函数，开关/移除/编辑自己接
-        const cloneLi = e.target.closest?.('li[data-pm-identifier][data-applecore-clone]');
-        if (cloneLi && list?.contains(cloneLi) && onCloneRowClick(e, cloneLi)) return;
         // 条目上的分组按钮
         const btn = e.target.closest?.('.applecore-group-btn');
         if (btn && list?.contains(btn)) {
@@ -1100,7 +934,6 @@ export function initList({ state, autosave }) {
         list?.querySelectorAll('li[data-pm-identifier]').forEach(li => {
             li.classList.remove('applecore-member-collapsed', 'applecore-member-group-off', 'applecore-decorated');
             li.querySelector('.applecore-group-btn')?.remove();
-            li.querySelector('.applecore-copy-prompt')?.remove();
         });
     };
 }
