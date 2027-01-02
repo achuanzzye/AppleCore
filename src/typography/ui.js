@@ -42,6 +42,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
                 <p>雨の日、コーヒー、そしてお酒。<span class="applecore-quote">“Rainy day.”</span></p>
                 <p><u>圍繞 - 0-6-1-3-Caleb ---☆</u></p>
                 <p><s><em>Un po'di auto-paralisi,dose di sonno.lo stato di registrazione,25％</em></s></p>
+                <div class="applecore_typo_regex_sample">状态栏 · 攻略进度 42</div>
             </div>
             <div class="applecore_typo_note">当前生效：${esc(eff.name)} · ${eff.variant === 'night' ? '夜间' : '日间'}</div>
             ${row('编辑方案', `<select class="text_pole" data-act="edit-scheme">${settings.schemes.map((s) => `<option value="${s.id}"${s.id === editId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`)}
@@ -53,6 +54,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
             ${row('界面字体', `<select class="text_pole" data-key="uiFontId">${fontOptions(sc.uiFontId, '跟随主题')}</select>`)}
             ${row('正文字体', `<select class="text_pole" data-key="fontId">${fontOptions(sc.fontId, '跟随界面')}</select>`)}
             ${row('引用字体', `<select class="text_pole" data-key="quoteFontId">${fontOptions(sc.quoteFontId, '与正文相同')}</select>`)}
+            ${row('正则字体', `<select class="text_pole" data-key="regexFontId">${fontOptions(sc.regexFontId, '与正文相同')}</select>`)}
             <label class="applecore_typo_row applecore_typo_checkrow"><span>正则字体优先</span><input type="checkbox" data-key="regexFontFirst"${sc.regexFontFirst ? ' checked' : ''}></label>
             ${fold('layout', '排版', `
             ${row('行高', num('lineHeight', 1.2, 2.4, ''))}
@@ -110,6 +112,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
         ensureFont(sc.uiFontId).then(() => paintPreview());
         ensureFont(sc.fontId).then(() => paintPreview());
         ensureFont(sc.quoteFontId).then(() => paintPreview());
+        ensureFont(sc.regexFontId).then(() => paintPreview());
         paintPreview();
     }
 
@@ -119,6 +122,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
         if (!box) return;
         const font = familyOf(sc.fontId);
         const quoteFont = familyOf(sc.quoteFontId) || font;
+        const regexFont = familyOf(sc.regexFontId) || font;
         box.style.fontFamily = font ? `"${font}", serif` : '';
         box.style.lineHeight = sc.lineHeight;
         box.style.lineBreak = 'strict'; box.style.hyphens = 'auto'; box.style.webkitHyphens = 'auto';
@@ -128,6 +132,8 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
             p.style.marginBottom = `${sc.paraSpacing}em`;
             p.style.textIndent = `${sc.indent}em`;
         });
+        const sample = box.querySelector('.applecore_typo_regex_sample');
+        if (sample) sample.style.fontFamily = regexFont ? `"${regexFont}", serif` : '';
         const q = box.querySelector('.applecore-quote');
         if (q) {
             q.style.cssText = '';
@@ -165,7 +171,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
         }
         if (el.dataset?.key && el.tagName === 'SELECT') {
             targetOf(el.dataset.key)[el.dataset.key] = el.value;
-            if (['uiFontId', 'fontId', 'quoteFontId'].includes(el.dataset.key)) await ensureFont(el.value);
+            if (['uiFontId', 'fontId', 'quoteFontId', 'regexFontId'].includes(el.dataset.key)) await ensureFont(el.value);
             if (el.dataset.key === 'decoration') { save(); apply(); render(); return; }
             changed();
             return;
@@ -246,6 +252,7 @@ export function mountTypographyUi(container, { settings, save, apply, effectiveS
                 if (s.uiFontId === id) s.uiFontId = '';
                 if (s.fontId === id) s.fontId = '';
                 if (s.quoteFontId === id) s.quoteFontId = '';
+                if (s.regexFontId === id) s.regexFontId = '';
             });
             await deleteImportedFont(id);
             setUrlFonts(settings.importedFonts);

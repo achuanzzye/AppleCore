@@ -74,6 +74,7 @@ export function defaultShared() {
         uiFontId: '',          // 界面字体，'' = 跟随主题
         fontId: '',            // 正文字体，'' = 跟随界面；builtin:* / imported:* / url:*
         quoteFontId: '',       // 引用字体，'' = 与正文相同
+        regexFontId: '',       // 正则字体，'' = 与正文相同；命中正文里带 class/id 的块
         regexFontFirst: false, // 开：正则自带字体（内联 font-family）不被全局字体盖掉
         lineHeight: 1.6,
         paraSpacing: 0.7,      // em
@@ -111,7 +112,7 @@ const SHARED_KEYS = Object.keys(defaultShared());
 function normalizeShared(raw) {
     const v = { ...defaultShared(), ...pick(raw, SHARED_KEYS) };
     v.regexFontFirst = v.regexFontFirst === true;
-    for (const k of ['uiFontId', 'fontId', 'quoteFontId']) if (typeof v[k] !== 'string') v[k] = '';
+    for (const k of ['uiFontId', 'fontId', 'quoteFontId', 'regexFontId']) if (typeof v[k] !== 'string') v[k] = '';
     v.decorThickness = clampNum(v.decorThickness, 0.5, 4, 1);
     v.decorAlpha = clampNum(v.decorAlpha, 0, 100, 32);
     v.decorTint = clampNum(v.decorTint, 0, 100, 0);
@@ -320,6 +321,7 @@ export function buildCss(scheme, familyOf) {
     const uiFont = familyOf(scheme.uiFontId);
     const font = familyOf(scheme.fontId);
     const quoteFont = familyOf(scheme.quoteFontId);
+    const regexFont = familyOf(scheme.regexFontId);
     const lineHeight = clampNum(scheme.lineHeight, 1.1, 2.6, 1.7);
     const para = clampNum(scheme.paraSpacing, 0, 2, 0.6);
     const indent = clampNum(scheme.indent, 0, 4, 2);
@@ -331,6 +333,7 @@ export function buildCss(scheme, familyOf) {
     const uiStack = uiFont ? `"${uiFont}", ${FALLBACK}` : '';
     const stack = font ? `"${font}", ${FALLBACK}` : '';
     const quoteStack = quoteFont ? `"${quoteFont}", ${stack || uiStack || FALLBACK}` : '';
+    const regexStack = regexFont ? `"${regexFont}", ${stack || uiStack || FALLBACK}` : '';
     const rules = [];
     const add = (selector, body) => { if (body) rules.push(`${selector} { ${body} }`); };
 
@@ -356,6 +359,15 @@ export function buildCss(scheme, familyOf) {
         // 照 PuppyType：设了引用字体时正文规则排除 q/.applecore-quote，引用规则才赢得了
         const skipQuote = quoteFont ? ':not(:where(q, q *, .applecore-quote, .applecore-quote *))' : '';
         add(`${body}${RANK}${TEXT}${ownFont}, ${body} ${RANK}${TEXT}${ownFont}${skipQuote}`, `font-family: ${stack} !important;`);
+    }
+
+    if (regexStack) {
+        // 正则字体：酒馆不给正则块打标记，按形状认——正文里带 class/id 的
+        // div/section/details/span 等块（原生 markdown 不产这些）及其后代。
+        // iframe 里的正则进不去；正则自带 <style> 的 !important 可能打架。
+        const block = '#chat .mes .mes_text :is(div,section,article,aside,details,summary,table,form,button,span):is([class],[id]):not(.applecore-quote)';
+        add(`${block}${RANK}${TEXT}${ownFont}, ${block} ${RANK}${TEXT}${ownFont}`,
+            `font-family: ${regexStack} !important;`);
     }
 
     // 排版（readingRules）：行高罩容器与 p；段距用 p+p 相邻边距；字距罩容器与 p
